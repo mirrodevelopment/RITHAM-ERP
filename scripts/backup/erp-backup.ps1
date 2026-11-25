@@ -26,7 +26,7 @@ $CONFIG = @{
     # Backup Destination
     # Change this to match your external drive letter.
     # E.g. "F:\ERP-Backups" if your external HDD is drive F:
-    BackupRoot        = "C:\Users\admin\AppData\Local\Temp\junit-16657834417242112433\ScheduledSelectedFolder"
+    BackupRoot        = "E:\ERP-Backups"
 
     # Database Settings
     DbName            = "ritham_erp"

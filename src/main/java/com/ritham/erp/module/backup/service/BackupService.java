@@ -2211,32 +2211,10 @@ public class BackupService {
 
     private void updateScriptDefaultPath(String newPath) {
         try {
-            String winPath = newPath.replace("/", "\\");
             persistBackupConfigFile();
-
-            String escaped = Matcher.quoteReplacement(winPath);
-            if (backupScriptPath != null && !backupScriptPath.isBlank()) {
-                Path script = Paths.get(backupScriptPath);
-                if (Files.exists(script)) {
-                    String content = Files.readString(script, StandardCharsets.UTF_8);
-                    content = content.replaceAll("BackupRoot\\s*=\\s*\".*?\"",
-                            "BackupRoot        = \"" + escaped + "\"");
-                    Files.writeString(script, content, StandardCharsets.UTF_8);
-                    log.info("Persisted BackupRoot to erp-backup.ps1: {}", winPath);
-                }
-            }
-            if (restoreScriptPath != null && !restoreScriptPath.isBlank()) {
-                Path restoreScript = Paths.get(restoreScriptPath);
-                if (Files.exists(restoreScript)) {
-                    String content = Files.readString(restoreScript, StandardCharsets.UTF_8);
-                    content = content.replaceAll("\\$BACKUP_ROOT\\s*=\\s*\".*?\"",
-                            "\\$BACKUP_ROOT   = \"" + escaped + "\"");
-                    Files.writeString(restoreScript, content, StandardCharsets.UTF_8);
-                    log.info("Persisted BACKUP_ROOT to erp-restore.ps1: {}", winPath);
-                }
-            }
+            log.info("Persisted active backup root to config file ({}): {}", backupConfigFile, newPath.replace("/", "\\"));
         } catch (Exception e) {
-            log.warn("Failed to persist default backup root in scripts/config: {}", e.getMessage());
+            log.warn("Failed to persist default backup root in config: {}", e.getMessage());
         }
     }
 }

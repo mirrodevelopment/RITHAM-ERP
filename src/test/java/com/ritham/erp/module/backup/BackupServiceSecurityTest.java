@@ -48,11 +48,7 @@ class BackupServiceSecurityTest {
         Files.writeString(outsideFile, "outside");
 
         backupService = new BackupService();
-        ReflectionTestUtils.setField(backupService, "backupRoot", backupRoot.toString());
-        ReflectionTestUtils.setField(backupService, "restoreScriptPath", tempDir.resolve("nonexistent.ps1").toString());
-        ReflectionTestUtils.setField(backupService, "backupScriptPath", tempDir.resolve("nonexistent-backup.ps1").toString());
-        ReflectionTestUtils.setField(backupService, "backupConfigFile", tempDir.resolve("backup-config.json").toString());
-        ReflectionTestUtils.setField(backupService, "pgBinDir", tempDir.resolve("no-pg-bin").toString());
+        configureIsolatedService(backupService, backupRoot, tempDir.resolve("backup-config.json"));
     }
 
     @Test
@@ -110,34 +106,49 @@ class BackupServiceSecurityTest {
     }
 
     @Test
-    @DisplayName("updateActiveBackupLocation persists path cleanly and reloads via initPersistedBackupRoot")
+    @DisplayName("updateActiveBackupLocation persists path cleanly in JSON config without mutating tracked PS1 scripts")
     void updateActiveBackupLocationPersistsAndReloads() throws IOException {
         Path customFolder = tempDir.resolve("SelectedFolder").resolve("DailySnapshots");
         Path psBackup = tempDir.resolve("erp-backup.ps1");
-        Files.writeString(psBackup, "$CONFIG = @{\n    BackupRoot = \"E:\\ERP-Backups\"\n}\n", StandardCharsets.UTF_8);
+        Path psRestore = tempDir.resolve("erp-restore.ps1");
+        String initialBackupScript = "$CONFIG = @{\n    BackupRoot = \"E:\\ERP-Backups\"\n}\n";
+        String initialRestoreScript = "$BACKUP_ROOT = \"E:\\ERP-Backups\"\n";
+        Files.writeString(psBackup, initialBackupScript, StandardCharsets.UTF_8);
+        Files.writeString(psRestore, initialRestoreScript, StandardCharsets.UTF_8);
         Path cfgJson = tempDir.resolve("cfg").resolve("backup-config.json");
 
+        configureIsolatedService(backupService, backupRoot, cfgJson);
         ReflectionTestUtils.setField(backupService, "backupScriptPath", psBackup.toString());
-        ReflectionTestUtils.setField(backupService, "backupConfigFile", cfgJson.toString());
+        ReflectionTestUtils.setField(backupService, "restoreScriptPath", psRestore.toString());
 
         BackupStatusResponse updated = backupService.updateActiveBackupLocation(customFolder.toString(), true);
-        assertEquals(customFolder.toAbsolutePath().normalize().toString(), updated.getActiveBackupRoot());
+        String expectedNormalized = customFolder.toAbsolutePath().normalize().toString();
+        assertEquals(expectedNormalized, updated.getActiveBackupRoot());
         assertTrue(Files.exists(customFolder.resolve("Database").resolve("Daily")));
         assertTrue(Files.exists(customFolder.resolve("Database").resolve("Uploads")));
+        assertTrue(Files.exists(cfgJson), "Expected backup-config.json to be created");
 
-        String scriptText = Files.readString(psBackup, StandardCharsets.UTF_8);
-        assertTrue(scriptText.contains(customFolder.toAbsolutePath().normalize().toString()));
-        assertFalse(scriptText.contains("\\\\\\\\"));
+        // Option A: tracked PowerShell scripts keep E:\ERP-Backups untouched; UI path persists via backup-config.json
+        assertEquals(initialBackupScript, Files.readString(psBackup, StandardCharsets.UTF_8));
+        assertEquals(initialRestoreScript, Files.readString(psRestore, StandardCharsets.UTF_8));
 
         BackupService reloaded = new BackupService();
-        ReflectionTestUtils.setField(reloaded, "backupConfigFile", cfgJson.toString());
+        configureIsolatedService(reloaded, backupRoot, cfgJson);
         ReflectionTestUtils.setField(reloaded, "backupScriptPath", psBackup.toString());
+        ReflectionTestUtils.setField(reloaded, "restoreScriptPath", psRestore.toString());
         ReflectionTestUtils.invokeMethod(reloaded, "initPersistedBackupRoot");
 
         assertEquals(
-                customFolder.toAbsolutePath().normalize().toString(),
+                expectedNormalized,
                 ReflectionTestUtils.getField(reloaded, "backupRoot")
         );
+
+        // Fresh install without backup-config.json falls back to script default
+        BackupService scriptFallback = new BackupService();
+        configureIsolatedService(scriptFallback, backupRoot, tempDir.resolve("missing-config.json"));
+        ReflectionTestUtils.setField(scriptFallback, "backupScriptPath", psBackup.toString());
+        ReflectionTestUtils.invokeMethod(scriptFallback, "initPersistedBackupRoot");
+        assertEquals("E:\\ERP-Backups", ReflectionTestUtils.getField(scriptFallback, "backupRoot"));
     }
 
     @Test
@@ -214,8 +225,7 @@ class BackupServiceSecurityTest {
             }
 
             BackupService h2Service = new BackupService();
-            ReflectionTestUtils.setField(h2Service, "backupRoot", selectedFolder.toString());
-            ReflectionTestUtils.setField(h2Service, "backupConfigFile", tempDir.resolve("h2-backup-config.json").toString());
+            configureIsolatedService(h2Service, selectedFolder, tempDir.resolve("h2-backup-config.json"));
             ReflectionTestUtils.setField(h2Service, "migrationUploadDir", srcUploads.toString());
             ReflectionTestUtils.setField(h2Service, "datasourceUrl", jdbcUrl);
             ReflectionTestUtils.setField(h2Service, "dbUsername", "sa");
@@ -316,8 +326,7 @@ class BackupServiceSecurityTest {
         Path pgDump = backupRoot.resolve("Database").resolve("Daily").resolve("pg_snap.dump");
         Files.writeString(pgDump, "PGDMP", StandardCharsets.UTF_8);
         BackupService h2MismatchService = new BackupService();
-        ReflectionTestUtils.setField(h2MismatchService, "backupRoot", backupRoot.toString());
-        ReflectionTestUtils.setField(h2MismatchService, "backupConfigFile", tempDir.resolve("h2-mismatch.json").toString());
+        configureIsolatedService(h2MismatchService, backupRoot, tempDir.resolve("h2-mismatch.json"));
         ReflectionTestUtils.setField(h2MismatchService, "datasourceUrl", "jdbc:h2:mem:mismatch;MODE=PostgreSQL");
 
         AppException h2Mismatch = assertThrows(AppException.class, () ->
@@ -381,8 +390,7 @@ class BackupServiceSecurityTest {
             }
 
             BackupService h2Service = new BackupService();
-            ReflectionTestUtils.setField(h2Service, "backupRoot", selectedFolder.toString());
-            ReflectionTestUtils.setField(h2Service, "backupConfigFile", tempDir.resolve("h2-corrupt.json").toString());
+            configureIsolatedService(h2Service, selectedFolder, tempDir.resolve("h2-corrupt.json"));
             ReflectionTestUtils.setField(h2Service, "datasourceUrl", jdbcUrl);
             ReflectionTestUtils.setField(h2Service, "dbUsername", "sa");
             ReflectionTestUtils.setField(h2Service, "dbPassword", "");
@@ -425,9 +433,7 @@ class BackupServiceSecurityTest {
             }
 
             BackupService schedService = new BackupService();
-            ReflectionTestUtils.setField(schedService, "backupRoot", selectedFolder.toString());
-            ReflectionTestUtils.setField(schedService, "backupConfigFile", configJson.toString());
-            ReflectionTestUtils.setField(schedService, "scheduleScriptPath", tempDir.resolve("no-task.ps1").toString());
+            configureIsolatedService(schedService, selectedFolder, configJson);
             ReflectionTestUtils.setField(schedService, "datasourceUrl", jdbcUrl);
             ReflectionTestUtils.setField(schedService, "dbUsername", "sa");
             ReflectionTestUtils.setField(schedService, "dbPassword", "");
@@ -513,8 +519,7 @@ class BackupServiceSecurityTest {
             }
 
             BackupService reconnectService = new BackupService();
-            ReflectionTestUtils.setField(reconnectService, "backupRoot", selectedFolder.toString());
-            ReflectionTestUtils.setField(reconnectService, "backupConfigFile", tempDir.resolve("reconnect-cfg.json").toString());
+            configureIsolatedService(reconnectService, selectedFolder, tempDir.resolve("reconnect-cfg.json"));
             ReflectionTestUtils.setField(reconnectService, "datasourceUrl", jdbcUrl);
             ReflectionTestUtils.setField(reconnectService, "dbUsername", "sa");
             ReflectionTestUtils.setField(reconnectService, "dbPassword", "");
@@ -547,6 +552,34 @@ class BackupServiceSecurityTest {
             }
             assertEquals(1L, afterSecondTick, "Steady online ticks must not trigger duplicate reconnect backups");
         }
+    }
+
+    @Test
+    @DisplayName("Committed erp-backup.ps1 and erp-restore.ps1 keep E:\\ERP-Backups default and read backup-config.json")
+    void repoScriptsRetainDefaultErpBackupsAndHonorBackupConfig() throws IOException {
+        Path repoBackupScript = Path.of("scripts", "backup", "erp-backup.ps1");
+        Path repoRestoreScript = Path.of("scripts", "backup", "erp-restore.ps1");
+        if (Files.exists(repoBackupScript)) {
+            String backupText = Files.readString(repoBackupScript, StandardCharsets.UTF_8);
+            assertTrue(backupText.contains("BackupRoot        = \"E:\\ERP-Backups\""));
+            assertTrue(backupText.contains("backup-config.json"));
+            assertFalse(backupText.contains("AppData\\Local\\Temp"));
+        }
+        if (Files.exists(repoRestoreScript)) {
+            String restoreText = Files.readString(repoRestoreScript, StandardCharsets.UTF_8);
+            assertTrue(restoreText.contains("$BACKUP_ROOT   = \"E:\\ERP-Backups\""));
+            assertTrue(restoreText.contains("backup-config.json"));
+            assertFalse(restoreText.contains("AppData\\Local\\Temp"));
+        }
+    }
+
+    private void configureIsolatedService(BackupService service, Path rootDir, Path configFile) {
+        ReflectionTestUtils.setField(service, "backupRoot", rootDir.toString());
+        ReflectionTestUtils.setField(service, "backupConfigFile", configFile.toString());
+        ReflectionTestUtils.setField(service, "backupScriptPath", tempDir.resolve("nonexistent-backup.ps1").toString());
+        ReflectionTestUtils.setField(service, "restoreScriptPath", tempDir.resolve("nonexistent-restore.ps1").toString());
+        ReflectionTestUtils.setField(service, "scheduleScriptPath", tempDir.resolve("nonexistent-schedule.ps1").toString());
+        ReflectionTestUtils.setField(service, "pgBinDir", tempDir.resolve("no-pg-bin").toString());
     }
 
     private long countRows(HikariDataSource ds, String tableName) throws Exception {

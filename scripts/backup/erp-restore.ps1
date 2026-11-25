@@ -22,8 +22,20 @@ param(
 $PG_BIN        = if ($env:ERP_PG_BIN_DIR -and $env:ERP_PG_BIN_DIR.Trim() -ne "") { $env:ERP_PG_BIN_DIR.Trim() } else { "C:\Program Files\PostgreSQL\17\bin" }
 $PG_RESTORE    = Join-Path $PG_BIN "pg_restore.exe"
 $PSQL          = Join-Path $PG_BIN "psql.exe"
-$BACKUP_ROOT   = "C:\Users\admin\AppData\Local\Temp\junit-16657834417242112433\ScheduledSelectedFolder"
+$BACKUP_ROOT   = "E:\ERP-Backups"
 $APP_UPLOAD_DIR= if ($env:ERP_UPLOAD_DIR -and $env:ERP_UPLOAD_DIR.Trim() -ne "") { $env:ERP_UPLOAD_DIR.Trim() } else { "D:\ritham-erp-uploads\migration" }
+
+$configJsonFile = Join-Path $PSScriptRoot "backup-config.json"
+if ((-not $TargetLocation -or $TargetLocation.Trim() -eq "") -and (Test-Path $configJsonFile)) {
+    try {
+        $cfgJson = Get-Content $configJsonFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        if ($cfgJson -and $cfgJson.PSObject.Properties["backupRoot"] -and $cfgJson.backupRoot -and $cfgJson.backupRoot.Trim() -ne "") {
+            $BACKUP_ROOT = $cfgJson.backupRoot.Trim().Replace("/", "\")
+        }
+    } catch {
+        # Fallback to $BACKUP_ROOT if backup-config.json is unreadable
+    }
+}
 
 if ($TargetLocation -and $TargetLocation.Trim() -ne "") {
     $BACKUP_ROOT = $TargetLocation.Trim()
