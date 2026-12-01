@@ -23,10 +23,6 @@ const Auth = (() => {
     Storage.saveSession(data);
     const user = Storage.getUser();
 
-    if (typeof Storage.saveLoginUser === 'function' && user?.username) {
-      Storage.saveLoginUser(user);
-    }
-
     if (user?.isGlobalAdmin) {
       try {
         const branches = await Api.get(`${API.BRANCHES}?activeOnly=true`);
@@ -41,11 +37,6 @@ const Auth = (() => {
 
   async function login(username, password) {
     const data = await Api.postPublic(API.LOGIN, { username, password });
-    return _completeLoginSession(data);
-  }
-
-  async function quickLogin(target) {
-    const data = await Api.postPublic(API.QUICK_LOGIN, target);
     return _completeLoginSession(data);
   }
 
@@ -188,7 +179,7 @@ const Auth = (() => {
   }
 
   return {
-    login, quickLogin, logout,
+    login, logout,
     isAuthenticated, getUser, getRole,
     hasRole, hasAnyRole,
     guard,

@@ -35,8 +35,6 @@ const API = {
 
   // Auth
   LOGIN:             `${API_BASE_URL}/auth/login`,
-  QUICK_LOGIN_USERS: `${API_BASE_URL}/auth/quick-login-users`,
-  QUICK_LOGIN:       `${API_BASE_URL}/auth/quick-login`,
   LOGOUT:            `${API_BASE_URL}/auth/logout`,
   REFRESH:           `${API_BASE_URL}/auth/refresh`,
   ME:                `${API_BASE_URL}/auth/me`,

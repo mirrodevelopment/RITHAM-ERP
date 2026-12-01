@@ -419,22 +419,6 @@
   min-width: 0;
 }
 
-.header-notif-btn {
-  position: relative;
-}
-
-.header-notif-dot {
-  position: absolute;
-  top: 7px;
-  right: 7px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #ef4444;
-  border: 1.5px solid var(--bg-surface);
-  pointer-events: none;
-}
-
 .header-branch-label-text {
   overflow: hidden;
   text-overflow: ellipsis;

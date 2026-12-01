@@ -26,6 +26,6 @@ logging:
 
 app:
   quick-login:
-    enabled: true
+    enabled: false
   migration:
     tesseract-data-path: D:/ritham-erp/tessdata

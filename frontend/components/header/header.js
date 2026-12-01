@@ -75,7 +75,6 @@ const Header = (() => {
 
   const ICONS = {
     menu:        `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>`,
-    bell:        `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
     chevronDown: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>`,
     user:        `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
     logout:      `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
@@ -155,7 +154,7 @@ const Header = (() => {
         </div>
       </div>
 
-      <!-- Right: status + clock + bell + user -->
+      <!-- Right: status + clock + user -->
       <div class="header-right" style="display:flex;align-items:center;gap:10px;">
 
         <!-- ── System Live/Offline Status Badge ── -->
@@ -236,13 +235,6 @@ const Header = (() => {
             ${themeOptionsHtml}
           </div>
         </div>
-
-        <!-- ── Notification Bell ── -->
-        <button class="btn btn-ghost btn-icon header-notif-btn" id="headerNotifBtn" aria-label="Notifications" title="Notifications">
-          ${ICONS.bell}
-          <span class="header-notif-dot" aria-hidden="true"></span>
-        </button>
-
 
         <!-- ── User Dropdown ── -->
         <div class="dropdown" id="userDropdown">
@@ -463,11 +455,6 @@ const Header = (() => {
     if (mobileBranchBtn && branchMenu) {
       mobileBranchBtn.addEventListener('click', toggleBranchMenu);
     }
-
-    // Notification button quick feedback
-    document.getElementById('headerNotifBtn')?.addEventListener('click', () => {
-      if (typeof Toast !== 'undefined') Toast.info('All studio alerts are up to date.');
-    });
 
     document.addEventListener('click', () => {
       menu?.classList.add('hidden');
