@@ -20,6 +20,12 @@ param(
 )
 
 $PG_BIN        = if ($env:ERP_PG_BIN_DIR -and $env:ERP_PG_BIN_DIR.Trim() -ne "") { $env:ERP_PG_BIN_DIR.Trim() } else { "C:\Program Files\PostgreSQL\17\bin" }
+if (-not (Test-Path $PG_BIN)) {
+    foreach ($pgVer in @("19", "18", "17", "16")) {
+        $cand = "C:\Program Files\PostgreSQL\$pgVer\bin"
+        if (Test-Path $cand) { $PG_BIN = $cand; break }
+    }
+}
 $PG_RESTORE    = Join-Path $PG_BIN "pg_restore.exe"
 $PSQL          = Join-Path $PG_BIN "psql.exe"
 $BACKUP_ROOT   = "E:\ERP-Backups"

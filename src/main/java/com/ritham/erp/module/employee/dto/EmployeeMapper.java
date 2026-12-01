@@ -19,6 +19,10 @@ public class EmployeeMapper {
     );
 
     public EmployeeResponse toResponse(Employee employee) {
+        return toResponse(employee, null);
+    }
+
+    public EmployeeResponse toResponse(Employee employee, com.ritham.erp.module.employee.entity.UserCredential credential) {
         if (employee == null) {
             return null;
         }
@@ -26,6 +30,11 @@ public class EmployeeMapper {
         Role role = employee.getRole();
         Department dept = employee.getDepartment();
         com.ritham.erp.module.branch.entity.Branch branch = employee.getBranch();
+
+        String activeCipher = credential != null && credential.getEncryptedPassword() != null
+                ? credential.getEncryptedPassword()
+                : employee.getEncryptedPassword();
+        boolean hasSaved = activeCipher != null && !activeCipher.isBlank();
 
         return EmployeeResponse.builder()
                 .id(employee.getId())
@@ -46,6 +55,9 @@ public class EmployeeMapper {
                 .advance(employee.getAdvance() != null ? employee.getAdvance() : 0)
                 .joiningDate(employee.getJoiningDate())
                 .isActive(employee.getIsActive())
+                .displayLabel(credential != null ? credential.getDisplayLabel() : null)
+                .isQuickLogin(credential != null ? Boolean.TRUE.equals(credential.getIsQuickLogin()) : Boolean.FALSE)
+                .hasSavedPassword(hasSaved)
                 .createdAt(employee.getCreatedAt())
                 .updatedAt(employee.getUpdatedAt())
                 .build();

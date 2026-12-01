@@ -32,6 +32,8 @@ public class DocumentOrientationDetector {
             // Top center garment heading (highest priority indicator)
             new ScoredPattern(Pattern.compile("(?i)\\b(?:BLOUSE|BLOSE|BLOUS)\\b"), 100),
             new ScoredPattern(Pattern.compile("(?i)\\b(?:CHUDI|CHURIDAR|CHUDHY|CHUDHI|CHUD)\\b"), 100),
+            new ScoredPattern(Pattern.compile("(?i)\\b(?:FROCK|FROC|FR0CK)\\b"), 100),
+            new ScoredPattern(Pattern.compile("(?i)\\b(?:HALF[\\s_-]?SAREE|HALF[\\s_-]?SARI|HALFSAREE)\\b"), 100),
 
             // Standard printed header labels
             new ScoredPattern(Pattern.compile("(?i)\\bERODE\\b"), 50),

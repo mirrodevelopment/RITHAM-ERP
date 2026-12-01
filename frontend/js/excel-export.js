@@ -120,7 +120,7 @@ const ExcelExport = (() => {
         <div class="modal modal-lg" style="max-width:680px; width:100%; max-height:calc(100vh - 40px); background:var(--bg-surface, #111827); border:1px solid rgba(16, 185, 129, 0.35); border-radius:14px; box-shadow:0 25px 50px -12px rgba(0,0,0,0.85), 0 0 32px rgba(16, 185, 129, 0.18); display:flex; flex-direction:column; overflow:hidden;">
           
           <!-- Modal Header -->
-          <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; padding:18px 22px; border-bottom:1px solid var(--border-default, rgba(255,255,255,0.08));">
+          <div class="modal-header" style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; padding:18px 22px; border-bottom:1px solid var(--border-default, rgba(255,255,255,0.08));">
             <div style="display:flex; align-items:center; gap:12px;">
               <div style="width:38px; height:38px; border-radius:10px; background:rgba(16, 185, 129, 0.12); border:1px solid rgba(16, 185, 129, 0.3); display:flex; align-items:center; justify-content:center; color:#10B981; flex-shrink:0;">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -153,7 +153,7 @@ const ExcelExport = (() => {
             <div style="flex:1; min-width:180px;">
               <input type="text" id="excelColSearchInput" placeholder="Filter columns..." style="width:100%; max-width:260px; padding:7px 12px; font-size:12px; border-radius:6px; background:var(--bg-surface-1, #1f2937); border:1px solid var(--border-default, rgba(255,255,255,0.12)); color:var(--text-primary, #fff); outline:none;">
             </div>
-            <div style="display:flex; align-items:center; gap:8px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
               <button type="button" class="btn btn-secondary btn-sm" id="excelColSelectAllBtn" style="font-size:11px; padding:5px 10px;">Select All</button>
               <button type="button" class="btn btn-secondary btn-sm" id="excelColDeselectAllBtn" style="font-size:11px; padding:5px 10px;">Deselect All</button>
               <span id="excelColCountBadge" class="badge" style="font-size:11px; padding:5px 10px; background:rgba(16, 185, 129, 0.15); color:#10B981; border:1px solid rgba(16, 185, 129, 0.3); font-weight:600; border-radius:6px;">
@@ -178,11 +178,11 @@ const ExcelExport = (() => {
           </div>
 
           <!-- Modal Footer -->
-          <div class="modal-footer" style="padding:14px 22px; display:flex; align-items:center; justify-content:space-between; border-top:1px solid var(--border-default, rgba(255,255,255,0.08)); background:var(--bg-surface-2, rgba(255,255,255,0.02));">
+          <div class="modal-footer" style="padding:14px 22px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; border-top:1px solid var(--border-default, rgba(255,255,255,0.08)); background:var(--bg-surface-2, rgba(255,255,255,0.02));">
             <div style="font-size:12px; color:var(--text-muted, #9ca3af);" id="excelColFooterInfo">
               💡 Column selections are remembered for this desk
             </div>
-            <div style="display:flex; align-items:center; gap:10px;">
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
               <button type="button" class="btn btn-secondary" id="excelColCancelBtn" style="padding:8px 16px;">Cancel</button>
               <button type="button" class="btn btn-excel" id="excelColDownloadBtn" style="padding:8px 18px; gap:8px; font-weight:600;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">

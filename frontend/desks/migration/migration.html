@@ -40,7 +40,7 @@
             <!-- Page Header -->
             <div class="page-header">
               <div class="page-header-left">
-                <div style="display: flex; align-items: center; gap: 10px">
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
                   <h1 class="page-title">Historical Data Migration & OCR</h1>
                   <span class="badge badge-primary" id="activeBatchCodeBadge"
                     >No Active Batch</span
@@ -588,9 +588,11 @@
 
                 <!-- Group & Search controls -->
                 <div
+                  class="migration-controls-right"
                   style="
                     display: flex;
                     align-items: center;
+                    flex-wrap: wrap;
                     gap: 8px;
                     margin-left: auto;
                   "
@@ -629,7 +631,7 @@
                   </button>
 
                   <!-- Search input -->
-                  <div class="search-bar" style="width: 260px; max-width: 100%">
+                  <div class="search-bar migration-search-bar">
                     <svg
                       width="14"
                       height="14"
@@ -644,11 +646,17 @@
                       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
                     <input
-                      type="text"
+                      type="search"
                       id="docSearchInput"
+                      name="migDocFilterQuery"
                       class="search-input"
                       placeholder="Search doc code, mobile, name..."
                       autocomplete="off"
+                      autocorrect="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      data-lpignore="true"
+                      data-form-type="other"
                     />
                   </div>
                 </div>
@@ -657,7 +665,7 @@
 
             <!-- Document Table Container -->
             <div class="card" style="overflow: hidden">
-              <div class="table-responsive">
+              <div class="table-wrapper">
                 <table class="table" id="documentsTable">
                   <thead>
                     <tr>
@@ -1351,11 +1359,13 @@
                       <option value="">-- Select Garment Type --</option>
                       <option value="BLOUSE">BLOUSE</option>
                       <option value="CHUDI">CHUDI / CHURIDAR</option>
+                      <option value="FROCK">FROCK</option>
+                      <option value="HALF_SAREE">HALF SAREE</option>
                       <option
                         value="NEEDS_REVIEW"
                         style="color: #fbbf24; font-weight: bold"
                       >
-                        ⚠️ NEEDS REVIEW (Select Blouse or Chudi)
+                        ⚠️ NEEDS REVIEW (Select Blouse, Chudi, Frock, or Half Saree)
                       </option>
                     </select>
                   </div>

@@ -17,6 +17,8 @@
   --bg-active:      rgba(0, 0, 0, 0.08);
   --bg-selected:    rgba(9, 9, 11, 0.06);
   --bg-overlay:     rgba(15, 23, 42, 0.50);
+  --selection-bg:   rgba(37, 99, 235, 0.22);
+  --selection-color: inherit;
 
   /* Borders: Sharp high-contrast graphite & slate lines */
   --border-subtle:  #f1f5f9;
@@ -77,6 +79,8 @@
   --bg-active:      rgba(255, 255, 255, 0.08);
   --bg-selected:    rgba(255, 255, 255, 0.12);
   --bg-overlay:     rgba(0, 0, 0, 0.75);
+  --selection-bg:   rgba(99, 102, 241, 0.38);
+  --selection-color: #ffffff;
 
   /* Borders */
   --border-subtle:  #161616;
@@ -143,6 +147,8 @@
   --bg-active:      rgba(99, 102, 241, 0.15);
   --bg-selected:    rgba(99, 102, 241, 0.22);
   --bg-overlay:     rgba(3, 7, 18, 0.85);
+  --selection-bg:   rgba(99, 102, 241, 0.42);
+  --selection-color: #ffffff;
 
   /* Borders */
   --border-subtle:  #1e293b;
@@ -204,6 +210,8 @@
   --bg-active:      rgba(225, 29, 72, 0.08);
   --bg-selected:    rgba(225, 29, 72, 0.12);
   --bg-overlay:     rgba(43, 24, 16, 0.45);
+  --selection-bg:   rgba(225, 29, 72, 0.20);
+  --selection-color: inherit;
 
   /* Borders: Champagne rose gold */
   --border-subtle:  #faefea;

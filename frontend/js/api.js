@@ -38,9 +38,11 @@ const Api = (() => {
       headers['Authorization'] = `Bearer ${token}`;
     }
 
-    const activeBranchId = Storage.getActiveBranchId();
-    if (activeBranchId && activeBranchId !== 'ALL') {
-      headers[APP.BRANCH_HEADER || 'X-Branch-Id'] = String(activeBranchId);
+    const branchHeader = typeof Storage.getActiveBranchHeaderValue === 'function'
+      ? Storage.getActiveBranchHeaderValue()
+      : null;
+    if (branchHeader) {
+      headers[APP.BRANCH_HEADER || 'X-Branch-Id'] = branchHeader;
     }
 
     const options = { method, headers };
@@ -153,15 +155,18 @@ const Api = (() => {
   function del(url)              { return request('DELETE', url); }
 
   /**
-   * POST without JWT — used for login endpoint.
+   * Unauthenticated request helper used before a JWT session exists.
    */
-  async function postPublic(url, body) {
-    const response = await fetch(url, {
-      method:  'POST',
+  async function _publicRequest(method, url, body = null) {
+    const options = {
+      method,
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-      body:    JSON.stringify(body),
-    });
+    };
+    if (body !== null) {
+      options.body = JSON.stringify(body);
+    }
 
+    const response = await fetch(url, options);
     const json = await response.json().catch(() => null);
 
     if (!response.ok) {
@@ -172,6 +177,9 @@ const Api = (() => {
     return json?.data ?? json;
   }
 
-  return { get, post, put, patch, del, delete: del, postPublic, ApiError };
+  function getPublic(url)        { return _publicRequest('GET',  url); }
+  function postPublic(url, body) { return _publicRequest('POST', url, body); }
+
+  return { get, post, put, patch, del, delete: del, getPublic, postPublic, ApiError };
 
 })();

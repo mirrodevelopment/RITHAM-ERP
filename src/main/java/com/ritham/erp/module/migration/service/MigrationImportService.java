@@ -171,6 +171,8 @@ public class MigrationImportService {
             java.util.Map.entry("BN", "B.N."),
             java.util.Map.entry("HB", "H.B."),
             java.util.Map.entry("L_1", "L"),
+            java.util.Map.entry("FL", "F.L"),
+            java.util.Map.entry("F.L.", "F.L"),
             java.util.Map.entry("SS", "S.S."),
             java.util.Map.entry("SL-1", "S.L."),
             java.util.Map.entry("SL_1", "S.L."),
@@ -185,6 +187,9 @@ public class MigrationImportService {
             java.util.Map.entry("BD", "B.D.")
     );
 
+    private static final java.util.Set<String> CHUDI_LAYOUT_GARMENTS =
+            java.util.Set.of("CHUDI", "CHURIDAR", "FROCK", "HALF_SAREE", "HALF SAREE");
+
     private java.util.Map<String, String> normalizeMeasurementsForProfile(
             String garmentType,
             java.util.Map<String, String> raw
@@ -192,7 +197,8 @@ public class MigrationImportService {
         if (raw == null || raw.isEmpty()) {
             return java.util.Collections.emptyMap();
         }
-        java.util.Map<String, String> keyMap = "CHUDI".equalsIgnoreCase(garmentType)
+        String gKey = garmentType != null ? garmentType.trim().toUpperCase() : "";
+        java.util.Map<String, String> keyMap = CHUDI_LAYOUT_GARMENTS.contains(gKey)
                 ? CHUDI_PROFILE_KEY_MAP
                 : BLOUSE_PROFILE_KEY_MAP;
         java.util.Map<String, String> normalized = new java.util.LinkedHashMap<>();

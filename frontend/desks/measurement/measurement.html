@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../../css/utilities.css">
   <link rel="stylesheet" href="measurement.css">
 </head>
-<body>
+<body class="has-bottom-nav">
 
   <div class="app-layout" id="app">
     <aside class="sidebar" id="sidebar"></aside>
@@ -26,24 +26,27 @@
     <div class="main-wrapper">
       <header class="header" id="header"></header>
 
-      <main class="content">
+      <main class="content" id="content">
         <div class="content-inner">
 
           <!-- Page Header -->
           <div class="page-header">
             <div class="page-header-left">
-              <h1 class="page-title">Measurement Records</h1>
+              <h1 class="page-title">
+                <span class="msr-desktop-only">Measurement Records</span>
+                <span class="msr-mobile-only">Customer Measurements</span>
+              </h1>
               <p class="page-subtitle">Customer Garment Sizing Specifications &amp; Profiles</p>
             </div>
-            <div class="page-header-actions">
-              <button class="btn btn-secondary" id="refreshBtn">
+            <div class="page-header-actions msr-header-actions">
+              <button class="btn btn-secondary msr-refresh-btn" id="refreshBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline>
                   <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
                 </svg>
-                Refresh Records
+                <span>Refresh<span class="msr-desktop-only"> Records</span></span>
               </button>
-              <button class="btn btn-excel" id="exportMeasurementsExcelBtn" title="Export Measurements to Excel (.xlsx)" style="gap:6px;">
+              <button class="btn btn-excel msr-excel-btn" id="exportMeasurementsExcelBtn" title="Export Measurements to Excel (.xlsx)" style="gap:6px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                   <polyline points="14 2 14 8 20 8"></polyline>
@@ -53,46 +56,150 @@
                 </svg>
                 <span>Export Excel</span>
               </button>
-              <button class="btn btn-primary" id="newMeasurementBtn">
+              <button class="btn btn-primary msr-new-btn" id="newMeasurementBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
-                New Customer Measurement
+                <span>New <span class="msr-desktop-only">Customer </span>Measurement</span>
               </button>
             </div>
           </div>
 
           <!-- Stats Overview -->
           <div class="msr-stats-row">
-            <div class="msr-stat-card">
-              <div class="msr-stat-label">TOTAL MEASURED PROFILES</div>
-              <div class="msr-stat-value" id="statTotalProfiles">0</div>
-              <div class="msr-stat-sub">Archived customer measurements</div>
+            <div class="msr-stat-card msr-stat-card--total" data-filter="ALL">
+              <div class="msr-stat-icon msr-stat-icon--total" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="9.5" cy="11.5" r="6"></circle>
+                  <circle cx="9.5" cy="11.5" r="2"></circle>
+                  <path d="M9.5 17.5H20a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2h-5"></path>
+                </svg>
+              </div>
+              <div class="msr-stat-body">
+                <div class="msr-stat-label">
+                  <span class="msr-desktop-only">TOTAL MEASURED PROFILES</span>
+                  <span class="msr-mobile-only">Total Profiles</span>
+                </div>
+                <div class="msr-stat-value" id="statTotalProfiles">0</div>
+                <div class="msr-stat-sub">
+                  <span class="msr-desktop-only">Archived customer measurements</span>
+                  <span class="msr-mobile-only">Active measurements</span>
+                </div>
+              </div>
             </div>
-            <div class="msr-stat-card">
-              <div class="msr-stat-label">BLOUSE PROFILES (19 SPECS)</div>
-              <div class="msr-stat-value" style="color:#F472B6;" id="statBlouseProfiles">0</div>
-              <div class="msr-stat-sub">Custom blouse patterns</div>
+            <div class="msr-stat-card msr-stat-card--blouse" data-filter="BLOUSE">
+              <div class="msr-stat-icon msr-stat-icon--blouse" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M6 3h12l2 6-3 12H7L4 9l2-6z"></path>
+                  <path d="M9 3c0 2 1.5 3 3 3s3-1 3-3"></path>
+                </svg>
+              </div>
+              <div class="msr-stat-body">
+                <div class="msr-stat-label">
+                  <span class="msr-desktop-only">BLOUSE PROFILES (19 SPECS)</span>
+                  <span class="msr-mobile-only">Blouse Profiles</span>
+                </div>
+                <div class="msr-stat-value" style="color:#F472B6;" id="statBlouseProfiles">0</div>
+                <div class="msr-stat-sub">
+                  <span class="msr-desktop-only">Custom blouse patterns</span>
+                  <span class="msr-mobile-only">In specs</span>
+                </div>
+              </div>
             </div>
-            <div class="msr-stat-card">
-              <div class="msr-stat-label">CHUDI PROFILES (18 SPECS)</div>
-              <div class="msr-stat-value" style="color:#60A5FA;" id="statChudiProfiles">0</div>
-              <div class="msr-stat-sub">Churidar &amp; kurti patterns</div>
+            <div class="msr-stat-card msr-stat-card--chudi" data-filter="CHUDI">
+              <div class="msr-stat-icon msr-stat-icon--chudi" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20.38 3.46L16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"></path>
+                </svg>
+              </div>
+              <div class="msr-stat-body">
+                <div class="msr-stat-label">
+                  <span class="msr-desktop-only">CHUDI PROFILES (19 SPECS)</span>
+                  <span class="msr-mobile-only">Chudi Profiles</span>
+                </div>
+                <div class="msr-stat-value" style="color:#60A5FA;" id="statChudiProfiles">0</div>
+                <div class="msr-stat-sub">
+                  <span class="msr-desktop-only">Churidar &amp; kurti patterns</span>
+                  <span class="msr-mobile-only">In specs</span>
+                </div>
+              </div>
+            </div>
+            <div class="msr-stat-card msr-stat-card--frock" data-filter="FROCK">
+              <div class="msr-stat-icon msr-stat-icon--frock" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M8 3h8l4 18H4L8 3z"></path>
+                  <path d="M6.5 10h11"></path>
+                </svg>
+              </div>
+              <div class="msr-stat-body">
+                <div class="msr-stat-label">
+                  <span class="msr-desktop-only">FROCK PROFILES (19 SPECS)</span>
+                  <span class="msr-mobile-only">Frock Profiles</span>
+                </div>
+                <div class="msr-stat-value" style="color:#34D399;" id="statFrockProfiles">0</div>
+                <div class="msr-stat-sub">
+                  <span class="msr-desktop-only">Separate frock profiles</span>
+                  <span class="msr-mobile-only">In specs</span>
+                </div>
+              </div>
+            </div>
+            <div class="msr-stat-card msr-stat-card--half-saree" data-filter="HALF_SAREE">
+              <div class="msr-stat-icon msr-stat-icon--half-saree" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2l4 3 4 2-2 14H6L4 7l4-2 4-3z"></path>
+                  <path d="M8 5l8 12"></path>
+                </svg>
+              </div>
+              <div class="msr-stat-body">
+                <div class="msr-stat-label">
+                  <span class="msr-desktop-only">HALF SAREE PROFILES (19 SPECS)</span>
+                  <span class="msr-mobile-only">Half Saree Profiles</span>
+                </div>
+                <div class="msr-stat-value" style="color:#FBBF24;" id="statHalfSareeProfiles">0</div>
+                <div class="msr-stat-sub">
+                  <span class="msr-desktop-only">Separate half saree profiles</span>
+                  <span class="msr-mobile-only">In specs</span>
+                </div>
+              </div>
             </div>
           </div>
 
           <!-- Filter & Search Toolbar -->
           <div class="msr-toolbar">
             <div class="msr-tabs">
-              <button class="msr-tab active" data-filter="ALL">All Garments (<span id="countAll">0</span>)</button>
+              <button class="msr-tab active" data-filter="ALL"><span class="msr-desktop-only">All Garments</span><span class="msr-mobile-only">All</span> (<span id="countAll">0</span>)</button>
               <button class="msr-tab" data-filter="BLOUSE">👗 Blouse (<span id="countBlouse">0</span>)</button>
               <button class="msr-tab" data-filter="CHUDI">👘 Chudi (<span id="countChudi">0</span>)</button>
+              <button class="msr-tab" data-filter="FROCK">🎀 Frock (<span id="countFrock">0</span>)</button>
+              <button class="msr-tab" data-filter="HALF_SAREE">🥻 Half Saree (<span id="countHalfSaree">0</span>)</button>
             </div>
-            <div class="msr-search-wrap">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="msr-search-icon">
-                <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-              </svg>
-              <input type="text" id="msrSearchInput" class="msr-search-input" placeholder="Search customer, mobile, order #...">
+            <div class="msr-search-row">
+              <div class="msr-search-wrap">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="msr-search-icon">
+                  <circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="search" id="msrSearchInput" name="msrFilterQuery" class="msr-search-input" placeholder="Search customer, mobile, order..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">
+              </div>
+              <div class="msr-sort-wrap" title="Sort measurement profiles">
+                <button type="button" class="msr-sort-btn" id="msrSortBtn" aria-label="Sort measurement profiles">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="4" y1="21" x2="4" y2="14"></line>
+                    <line x1="4" y1="10" x2="4" y2="3"></line>
+                    <line x1="12" y1="21" x2="12" y2="12"></line>
+                    <line x1="12" y1="8" x2="12" y2="3"></line>
+                    <line x1="20" y1="21" x2="20" y2="16"></line>
+                    <line x1="20" y1="12" x2="20" y2="3"></line>
+                    <line x1="1" y1="14" x2="7" y2="14"></line>
+                    <line x1="9" y1="8" x2="15" y2="8"></line>
+                    <line x1="17" y1="16" x2="23" y2="16"></line>
+                  </svg>
+                </button>
+                <select id="msrSortSelect" class="msr-sort-select" aria-label="Sort measurement profiles">
+                  <option value="UPDATED_DESC">Latest Updated</option>
+                  <option value="NAME_ASC">Customer Name (A-Z)</option>
+                  <option value="SPECS_DESC">Most Specs Recorded</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -101,9 +208,55 @@
             <!-- Rendered by measurement.js -->
           </div>
 
+          <!-- Unified Pagination -->
+          <div class="msr-pagination" id="msrPagination"></div>
+
         </div>
       </main>
     </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" id="msrBottomNav" aria-label="Measurements Mobile Navigation">
+      <a class="mobile-bnav-item" data-bnav="dashboard" href="../operations-desk/operations-desk.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span class="mobile-bnav-label">Dashboard</span>
+      </a>
+      <a class="mobile-bnav-item" data-bnav="production" href="../production-desk/production-desk.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v18h18"></path>
+          <path d="M7 15l4-4 4 3 5-6"></path>
+        </svg>
+        <span class="mobile-bnav-label">Production</span>
+      </a>
+      <a class="mobile-bnav-item" data-bnav="orders" href="../order/order.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+          <path d="M9 12l2 2 4-4"></path>
+        </svg>
+        <span class="mobile-bnav-label">Orders</span>
+      </a>
+      <a class="mobile-bnav-item" data-bnav="deliveries" href="../delivery/delivery.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1" y="3" width="15" height="13"></rect>
+          <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+          <circle cx="5.5" cy="18.5" r="2.5"></circle>
+          <circle cx="18.5" cy="18.5" r="2.5"></circle>
+        </svg>
+        <span class="mobile-bnav-label">Deliveries</span>
+      </a>
+      <a class="mobile-bnav-item active" data-bnav="measurements" href="measurement.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="9.5" cy="11.5" r="6"></circle>
+          <circle cx="9.5" cy="11.5" r="2"></circle>
+          <path d="M9.5 17.5H20a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2h-5"></path>
+        </svg>
+        <span class="mobile-bnav-label">Measurements</span>
+      </a>
+    </nav>
   </div>
 
   <!-- Measurement Sheet Print / Fullscreen Modal -->
@@ -148,7 +301,7 @@
         <form id="recordMeasurementForm" autocomplete="off" onsubmit="return false;">
           
           <!-- Customer Details Row -->
-          <div style="display:grid;grid-template-columns:1fr 1.2fr;gap:14px;margin-bottom:16px;">
+          <div class="responsive-grid-2" style="gap:14px;margin-bottom:16px;">
             <div>
               <label style="display:block;font-size:12px;font-weight:600;margin-bottom:6px;color:var(--text-secondary);">
                 Customer Mobile Number <span style="color:#EF4444;">*</span>
@@ -176,13 +329,15 @@
             </label>
             <select id="modalGarmentType" style="width:100%;height:38px;padding:6px 12px;font-size:13px;border-radius:6px;border:1px solid var(--border-default);background:var(--bg-surface-2);color:var(--text-primary);">
               <option value="BLOUSE">👗 Blouse (19 Specifications)</option>
-              <option value="CHUDI">👘 Chudi (18 Specifications)</option>
+              <option value="CHUDI">👘 Chudi (19 Specifications)</option>
+              <option value="FROCK">🎀 Frock (19 Specifications)</option>
+              <option value="HALF_SAREE">🥻 Half Saree (19 Specifications)</option>
             </select>
           </div>
 
           <!-- Blouse Measurement Inputs Container -->
           <div id="modalBlousePanel" style="background:var(--bg-surface-2);padding:16px;border-radius:8px;border:1px solid var(--border-default);margin-bottom:16px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
               <span style="font-size:12px;font-weight:700;color:#F472B6;">👗 Blouse Specifications (Inches / Custom)</span>
               <button type="button" class="btn btn-ghost btn-sm" id="clearModalBlouseBtn" style="font-size:11px;padding:2px 8px;">Clear Blouse Fields</button>
             </div>
@@ -206,12 +361,13 @@
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">LINING (Lining)</label><input type="text" data-garment="blouse" data-key="LINING" placeholder="Cotton / Heavy / No" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">AV. (Aari / Work)</label><input type="text" data-garment="blouse" data-key="AV." placeholder="Work notes" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">SARI (Saree Notes)</label><input type="text" data-garment="blouse" data-key="SARI" placeholder="Falls / Pico / None" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
+              <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">NOTES (Extra)</label><input type="text" data-garment="blouse" data-key="NOTES" placeholder="" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
             </div>
           </div>
 
           <!-- Chudi Measurement Inputs Container -->
           <div id="modalChudiPanel" style="display:none;background:var(--bg-surface-2);padding:16px;border-radius:8px;border:1px solid var(--border-default);margin-bottom:16px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
               <span style="font-size:12px;font-weight:700;color:#60A5FA;">👘 Chudithar Specifications (Inches / Custom)</span>
               <button type="button" class="btn btn-ghost btn-sm" id="clearModalChudiBtn" style="font-size:11px;padding:2px 8px;">Clear Chudi Fields</button>
             </div>
@@ -220,6 +376,7 @@
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">B.N. (Back Neck)</label><input type="text" data-garment="chudi" data-key="B.N." placeholder="e.g. 7" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">H.B. (High Bust)</label><input type="text" data-garment="chudi" data-key="H.B." placeholder="e.g. 34" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">L (Top Length)</label><input type="text" data-garment="chudi" data-key="L" placeholder="e.g. 42" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
+              <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">F.L (Full Length)</label><input type="text" data-garment="chudi" data-key="F.L" placeholder="e.g. 54" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">S.S. (Side Slit)</label><input type="text" data-garment="chudi" data-key="S.S." placeholder="e.g. 18" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">S.L. (Sleeve Lth)</label><input type="text" data-garment="chudi" data-key="S.L." placeholder="e.g. 15" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">S.LO (Sleeve Loose)</label><input type="text" data-garment="chudi" data-key="S.LO" placeholder="e.g. 10.5" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
@@ -234,7 +391,26 @@
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">LNG (Lining)</label><input type="text" data-garment="chudi" data-key="LNG" placeholder="Full / Half / No" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">SHALL (Shawl)</label><input type="text" data-garment="chudi" data-key="SHALL" placeholder="Provided / Matching" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
               <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">B.D. (Bottom Dsgn)</label><input type="text" data-garment="chudi" data-key="B.D." placeholder="Palazzo / Pant" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
+              <div class="m-input-box"><label style="font-size:10px;color:var(--text-muted);display:block;font-weight:700;">NOTES (Extra)</label><input type="text" data-garment="chudi" data-key="NOTES" placeholder="" style="width:100%;padding:5px 8px;border-radius:4px;border:1px solid var(--border-default);background:var(--bg-surface-1);color:var(--text-primary);font-size:12px;"></div>
             </div>
+          </div>
+
+          <!-- Frock Measurement Inputs Container (18 Chudi-format Specs stored separately under FROCK) -->
+          <div id="modalFrockPanel" style="display:none;background:var(--bg-surface-2);padding:16px;border-radius:8px;border:1px solid var(--border-default);margin-bottom:16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+              <span style="font-size:12px;font-weight:700;color:#34D399;">🎀 Frock Specifications (Inches / Custom)</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="clearModalFrockBtn" style="font-size:11px;padding:2px 8px;">Clear Frock Fields</button>
+            </div>
+            <div id="modalFrockGrid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(130px, 1fr));gap:10px;"></div>
+          </div>
+
+          <!-- Half Saree Measurement Inputs Container (18 Chudi-format Specs stored separately under HALF_SAREE) -->
+          <div id="modalHalfSareePanel" style="display:none;background:var(--bg-surface-2);padding:16px;border-radius:8px;border:1px solid var(--border-default);margin-bottom:16px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:12px;">
+              <span style="font-size:12px;font-weight:700;color:#FBBF24;">🥻 Half Saree Specifications (Inches / Custom)</span>
+              <button type="button" class="btn btn-ghost btn-sm" id="clearModalHalfSareeBtn" style="font-size:11px;padding:2px 8px;">Clear Half Saree Fields</button>
+            </div>
+            <div id="modalHalfSareeGrid" style="display:grid;grid-template-columns:repeat(auto-fill, minmax(130px, 1fr));gap:10px;"></div>
           </div>
 
           <!-- Notes -->

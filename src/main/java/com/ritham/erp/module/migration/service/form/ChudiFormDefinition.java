@@ -385,7 +385,7 @@ public class ChudiFormDefinition implements MeasurementFormDefinition {
     private boolean isHeaderLine(String upper) {
         return upper.matches("^(?:NAME|CUSTOMER|CUST|ERODE|DATE|DUE\\s*DATE|" +
                 "PH(?:ONE)?|MOBILE|TOTAL|ADVANCE|PAID|BALANCE|" +
-                "CHUDI|CHURIDAR|RITHAM)\\b.*");
+                "CHUDI|CHURIDAR|FROCK|HALF\\s*SAREE|HALF\\s*SARI|HALFSAREE|RITHAM)\\b.*");
     }
 
     private String cleanValue(String raw) {

@@ -100,6 +100,16 @@ app:
       - "${CORS_ORIGIN_2:http://localhost:5173}"
       - "${CORS_ORIGIN_3:http://localhost:4200}"
 
+  quick-login:
+    enabled: ${QUICK_LOGIN_ENABLED:false}
+
+  bootstrap:
+    default-passwords:
+      EMP-001: ${INIT_ADMIN_PASSWORD:Admin@123}
+      EMP-002: ${INIT_MANAGER_PASSWORD:Manager@123}
+      EMP-003: ${INIT_RECEPTION_PASSWORD:Reception@123}
+      EMP-004: ${INIT_PRODUCTION_PASSWORD:Production@123}
+
   # 📜 Historical Data Migration 📜
   migration:
     # Directory where uploaded scan files are stored on disk.

@@ -46,6 +46,27 @@ public class AuthController {
     }
 
     /**
+     * Public DB-backed Quick Login metadata (returns enabled=false and empty list when disabled in prod).
+     */
+    @GetMapping("/quick-login-users")
+    public ResponseEntity<ApiResponse<com.ritham.erp.module.auth.dto.QuickLoginConfigResponse>> getQuickLoginUsers() {
+        return ResponseEntity.ok(ApiResponse.success(authService.getQuickLoginConfig()));
+    }
+
+    /**
+     * Authenticates a quick-login account directly from {@code user_credentials} (dev profile only).
+     */
+    @PostMapping("/quick-login")
+    public ResponseEntity<ApiResponse<LoginResponse>> quickLogin(
+            @RequestBody com.ritham.erp.module.auth.dto.QuickLoginRequest request,
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
+
+        String clientIp = com.ritham.erp.security.ClientIpResolver.extractClientIp(httpRequest);
+        LoginResponse response = authService.quickLogin(request, clientIp);
+        return ResponseEntity.ok(ApiResponse.success("Login successful", response));
+    }
+
+    /**
      * Refresh token endpoint — open (uses refresh token to authenticate).
      */
     @PostMapping("/refresh")

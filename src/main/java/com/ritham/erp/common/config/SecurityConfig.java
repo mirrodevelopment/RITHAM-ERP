@@ -56,6 +56,8 @@ public class SecurityConfig {
     // ── Public API endpoints ──────────────────────────────────────────────────
     private static final String[] PUBLIC_ENDPOINTS = {
             "/api/auth/login",
+            "/api/auth/quick-login-users",
+            "/api/auth/quick-login",
             "/api/auth/refresh",
             "/actuator/health",
             "/actuator/info"

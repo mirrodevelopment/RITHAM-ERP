@@ -20,7 +20,7 @@ public class SaveCustomerMeasurementRequest {
     @Size(max = 100, message = "Customer name must not exceed 100 characters")
     private String customerName;
 
-    @NotBlank(message = "Garment type is required (e.g. BLOUSE, CHUDI)")
+    @NotBlank(message = "Garment type is required (e.g. BLOUSE, CHUDI, FROCK, HALF_SAREE)")
     private String garmentType;
 
     private String lining;

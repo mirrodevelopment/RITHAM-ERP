@@ -194,4 +194,110 @@ class MigrationImportAndControllerTest {
         assertNotNull(resp.getBody());
         assertTrue(Boolean.TRUE.equals(resp.getBody().getData().measurementExists()));
     }
+
+    @Test
+    @DisplayName("importDocument normalizes FROCK using Chudi keys while saving profile under FROCK")
+    void importFrockNormalizesChudiKeysUnderFrockGarmentType() {
+        MigrationBatch batch = MigrationBatch.builder().id(1L).batchCode("BATCH-FROCK")
+                .branch(Branch.builder().id(1L).branchCode("BR1").build()).build();
+        MigrationDocument doc = MigrationDocument.builder()
+                .id(103L).documentCode("HIST-FROCK").batch(batch).sourceYear((short) 2024)
+                .extractedDataJson("{\"mock\":true}")
+                .reviewStatus(MigrationDocumentStatus.VERIFIED.name())
+                .importStatus(MigrationDocumentStatus.UPLOADED.name())
+                .build();
+
+        ExtractedData extracted = new ExtractedData(
+                new ExtractedData.ExtractedCustomerData("Divya", 0.95, "9876500001", 0.95, false),
+                new ExtractedData.ExtractedOrderData(
+                        "2024-05-01", 0.9, "2024-05-10", 0.9,
+                        "FROCK", 0.95, "WITHOUT_LINING",
+                        Map.of("FN", "6", "SL-1", "15", "L-2", "12", "BD", "Flared"),
+                        Map.of(), new BigDecimal("900"), 0.9, BigDecimal.ZERO, 0.9,
+                        true, false, "103"
+                ),
+                0.95
+        );
+
+        when(documentRepository.findById(103L)).thenReturn(Optional.of(doc));
+        when(extractionService.fromJson(anyString())).thenReturn(extracted);
+        when(extractionService.calculateCompletionRatio(extracted)).thenReturn(0.8);
+        when(customerRepository.findByCustomerMobile("9876500001")).thenReturn(Optional.empty());
+        when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> {
+            CustomerOrder o = inv.getArgument(0);
+            o.setId(56L);
+            return o;
+        });
+        when(measurementRepository.save(any(OrderMeasurement.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(importRepository.save(any(MigrationImport.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        importService.importDocument(103L, new MigrationReviewRequest("APPROVED", null, null, null, true));
+
+        ArgumentCaptor<OrderMeasurement> omCaptor = ArgumentCaptor.forClass(OrderMeasurement.class);
+        verify(measurementRepository).save(omCaptor.capture());
+        assertEquals("FROCK", omCaptor.getValue().getGarmentType());
+
+        ArgumentCaptor<SaveCustomerMeasurementRequest> cmCaptor = ArgumentCaptor.forClass(SaveCustomerMeasurementRequest.class);
+        verify(customerMeasurementService).saveOrUpdate(cmCaptor.capture());
+        assertEquals("FROCK", cmCaptor.getValue().getGarmentType());
+        Map<String, String> savedKeys = cmCaptor.getValue().getMeasurements();
+        assertEquals("6", savedKeys.get("F.N."));
+        assertEquals("15", savedKeys.get("S.L."));
+        assertEquals("12", savedKeys.get("L."));
+        assertEquals("Flared", savedKeys.get("B.D."));
+    }
+
+    @Test
+    @DisplayName("importDocument normalizes HALF_SAREE using Chudi keys while saving profile under HALF_SAREE")
+    void importHalfSareeNormalizesChudiKeysUnderHalfSareeGarmentType() {
+        MigrationBatch batch = MigrationBatch.builder().id(1L).batchCode("BATCH-HS")
+                .branch(Branch.builder().id(1L).branchCode("BR1").build()).build();
+        MigrationDocument doc = MigrationDocument.builder()
+                .id(104L).documentCode("HIST-HS").batch(batch).sourceYear((short) 2024)
+                .extractedDataJson("{\"mock\":true}")
+                .reviewStatus(MigrationDocumentStatus.VERIFIED.name())
+                .importStatus(MigrationDocumentStatus.UPLOADED.name())
+                .build();
+
+        ExtractedData extracted = new ExtractedData(
+                new ExtractedData.ExtractedCustomerData("Nithya", 0.95, "9876500002", 0.95, false),
+                new ExtractedData.ExtractedOrderData(
+                        "2024-05-02", 0.9, "2024-05-12", 0.9,
+                        "HALF_SAREE", 0.95, "WITHOUT_LINING",
+                        Map.of("FN", "6.5", "SL-1", "14", "L-2", "13", "BD", "Pleated"),
+                        Map.of(), new BigDecimal("1400"), 0.9, BigDecimal.ZERO, 0.9,
+                        true, false, "104"
+                ),
+                0.95
+        );
+
+        when(documentRepository.findById(104L)).thenReturn(Optional.of(doc));
+        when(extractionService.fromJson(anyString())).thenReturn(extracted);
+        when(extractionService.calculateCompletionRatio(extracted)).thenReturn(0.8);
+        when(customerRepository.findByCustomerMobile("9876500002")).thenReturn(Optional.empty());
+        when(customerRepository.save(any(Customer.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> {
+            CustomerOrder o = inv.getArgument(0);
+            o.setId(57L);
+            return o;
+        });
+        when(measurementRepository.save(any(OrderMeasurement.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(importRepository.save(any(MigrationImport.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        importService.importDocument(104L, new MigrationReviewRequest("APPROVED", null, null, null, true));
+
+        ArgumentCaptor<OrderMeasurement> omCaptor = ArgumentCaptor.forClass(OrderMeasurement.class);
+        verify(measurementRepository).save(omCaptor.capture());
+        assertEquals("HALF_SAREE", omCaptor.getValue().getGarmentType());
+
+        ArgumentCaptor<SaveCustomerMeasurementRequest> cmCaptor = ArgumentCaptor.forClass(SaveCustomerMeasurementRequest.class);
+        verify(customerMeasurementService).saveOrUpdate(cmCaptor.capture());
+        assertEquals("HALF_SAREE", cmCaptor.getValue().getGarmentType());
+        Map<String, String> savedKeys = cmCaptor.getValue().getMeasurements();
+        assertEquals("6.5", savedKeys.get("F.N."));
+        assertEquals("14", savedKeys.get("S.L."));
+        assertEquals("13", savedKeys.get("L."));
+        assertEquals("Pleated", savedKeys.get("B.D."));
+    }
 }

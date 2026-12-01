@@ -5,7 +5,9 @@ import lombok.Setter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Strongly-typed binding for the {@code app.*} configuration block
@@ -20,6 +22,8 @@ public class AppProperties {
     private Jwt jwt = new Jwt();
     private Cors cors = new Cors();
     private RateLimit rateLimit = new RateLimit();
+    private QuickLogin quickLogin = new QuickLogin();
+    private Bootstrap bootstrap = new Bootstrap();
 
     @Getter
     @Setter
@@ -48,5 +52,19 @@ public class AppProperties {
     public static class Cors {
         /** List of allowed origins for CORS pre-flight and actual requests */
         private List<String> allowedOrigins = List.of("http://localhost:3000");
+    }
+
+    @Getter
+    @Setter
+    public static class QuickLogin {
+        /** Enables DB-backed 1-click quick login on local development environments only */
+        private boolean enabled = false;
+    }
+
+    @Getter
+    @Setter
+    public static class Bootstrap {
+        /** Optional initial passwords mapped by employee_code for V2 ENCODE_ON_STARTUP seeding */
+        private Map<String, String> defaultPasswords = new LinkedHashMap<>();
     }
 }

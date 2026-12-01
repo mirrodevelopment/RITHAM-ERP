@@ -1,6 +1,7 @@
 HELP.md
 target/
 target-server/
+target-test/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/

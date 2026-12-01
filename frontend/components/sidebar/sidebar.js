@@ -201,6 +201,18 @@ const Sidebar = (() => {
     `;
 
     _attachEvents(sidebar);
+
+    if (typeof window !== 'undefined' && !window._rithamSidebarBranchListenerAttached) {
+      window._rithamSidebarBranchListenerAttached = true;
+      window.addEventListener('branchChanged', () => {
+        const sub = document.querySelector('#sidebar .sidebar-brand-sub');
+        if (sub) {
+          const name = Storage.getActiveBranchName();
+          sub.textContent = `🏢 ${name}`;
+          sub.title = name;
+        }
+      });
+    }
   }
 
   function _renderGroups(groups, userRole, activePage) {
@@ -270,10 +282,19 @@ const Sidebar = (() => {
       localStorage.setItem('sidebar_collapsed', collapsed);
     });
 
-    // Mobile overlay
+    // Mobile overlay + nav-item auto-close + Escape close
     const overlay = document.querySelector('.sidebar-overlay');
-    overlay?.addEventListener('click', () => {
-      sidebar.classList.remove('mobile-open');
+    const closeMobileDrawer = () => sidebar.classList.remove('mobile-open');
+    overlay?.addEventListener('click', closeMobileDrawer);
+    sidebar.querySelectorAll('a.sidebar-item, a.sidebar-subitem').forEach(link => {
+      link.addEventListener('click', () => {
+        if (window.innerWidth <= 1024) closeMobileDrawer();
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && sidebar.classList.contains('mobile-open')) {
+        closeMobileDrawer();
+      }
     });
 
     // Logout
@@ -296,6 +317,59 @@ const Sidebar = (() => {
     sidebar?.classList.toggle('mobile-open');
   }
 
-  return { init, toggleMobile };
+  /**
+   * Wire role-appropriate routes and More drawer toggle onto a fixed mobile bottom nav bar.
+   */
+  function bindBottomNav(navEl = document.querySelector('.mobile-bottom-nav, .od-bottom-nav')) {
+    if (!navEl || typeof Auth === 'undefined' || typeof ROUTES === 'undefined' || typeof ROLES === 'undefined') return;
+    const role = Auth.getRole();
+    const dashLink = navEl.querySelector('[data-bnav="dashboard"], #bnavDashboard');
+    const prodLink = navEl.querySelector('[data-bnav="production"], #bnavProduction');
+    const ordersLink = navEl.querySelector('[data-bnav="orders"], #bnavOrders');
+    const deliveriesLink = navEl.querySelector('[data-bnav="deliveries"], #bnavDeliveries');
+    const moreBtn = navEl.querySelector('[data-bnav="more"], #bnavMoreBtn');
+
+    if (dashLink) {
+      if (role === ROLES.ADMIN || role === ROLES.OPERATIONS_MANAGER) {
+        dashLink.href = ROUTES.OPERATIONS_DESK;
+      } else if (role === ROLES.PRODUCTION_EMPLOYEE) {
+        dashLink.href = ROUTES.PRODUCTION_DESK;
+      } else {
+        dashLink.href = ROUTES.ORDER_DESK;
+      }
+    }
+
+    if (prodLink) {
+      prodLink.href = (role === ROLES.ADMIN || role === ROLES.OPERATIONS_MANAGER || role === ROLES.PRODUCTION_EMPLOYEE)
+        ? ROUTES.PRODUCTION_DESK
+        : ROUTES.ORDER;
+    }
+
+    if (ordersLink) {
+      ordersLink.href = ROUTES.ORDER;
+    }
+
+    if (deliveriesLink) {
+      if (role === ROLES.PRODUCTION_EMPLOYEE) {
+        deliveriesLink.href = ROUTES.PRODUCTION;
+        deliveriesLink.addEventListener('click', (e) => {
+          e.preventDefault();
+          if (typeof Toast !== 'undefined') Toast.info('Deliveries desk is restricted to Reception and Managers');
+        });
+      } else {
+        deliveriesLink.href = ROUTES.DELIVERY;
+      }
+    }
+
+    if (moreBtn && !moreBtn.dataset.bound) {
+      moreBtn.dataset.bound = 'true';
+      moreBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleMobile();
+      });
+    }
+  }
+
+  return { init, toggleMobile, bindBottomNav };
 
 })();

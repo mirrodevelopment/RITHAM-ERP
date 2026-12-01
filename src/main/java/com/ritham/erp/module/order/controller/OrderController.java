@@ -14,9 +14,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import com.ritham.erp.module.order.dto.CancelOrderRequest;
 import com.ritham.erp.module.order.dto.OrderPaymentResponse;
 import com.ritham.erp.module.order.dto.RecordPaymentRequest;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -212,27 +215,40 @@ public class OrderController {
             }
         }
 
-        java.math.BigDecimal discountAmount = null;
-        if (body.containsKey("discountAmount") && body.get("discountAmount") != null
-                && !body.get("discountAmount").toString().isBlank()) {
-            try {
-                discountAmount = new java.math.BigDecimal(body.get("discountAmount").toString().trim());
-            } catch (NumberFormatException e) {
-                throw new com.ritham.erp.common.exception.AppException(
-                        com.ritham.erp.common.exception.ErrorCode.VALIDATION_FAILED,
-                        "Invalid discountAmount value");
+        List<Map<String, Object>> deliveredItems = null;
+        Object rawDelivered = body.get("deliveredItems");
+        if (rawDelivered instanceof List<?> rawList) {
+            deliveredItems = new ArrayList<>();
+            for (Object entry : rawList) {
+                if (entry instanceof Map<?, ?> mapEntry) {
+                    Map<String, Object> converted = new LinkedHashMap<>();
+                    for (Map.Entry<?, ?> kv : mapEntry.entrySet()) {
+                        if (kv.getKey() != null) {
+                            converted.put(kv.getKey().toString(), kv.getValue());
+                        }
+                    }
+                    deliveredItems.add(converted);
+                }
             }
         }
 
         return ResponseEntity.ok(ApiResponse.success(
                 "Status updated", orderService.updateStatus(id, newStatus, finalPayment, paymentMode,
-                        assignedEmployeeId, assignedEmployeeName, receiverName, discountAmount)));
+                        assignedEmployeeId, assignedEmployeeName, receiverName, deliveredItems)));
     }
 
-    /** DELETE /api/orders/{id}/cancel — cancel order */
+    /** DELETE /api/orders/{id}/cancel — backward-compatible order cancellation */
     @DeleteMapping("/{id:\\d+}/cancel")
     public ResponseEntity<ApiResponse<OrderResponse>> cancelOrder(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success("Order cancelled", orderService.cancelOrder(id)));
+    }
+
+    /** POST /api/orders/{id}/cancel — cancel order with optional refund details */
+    @PostMapping("/{id:\\d+}/cancel")
+    public ResponseEntity<ApiResponse<OrderResponse>> cancelOrderWithRefund(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) CancelOrderRequest request) {
+        return ResponseEntity.ok(ApiResponse.success("Order cancelled", orderService.cancelOrder(id, request)));
     }
 
     /**

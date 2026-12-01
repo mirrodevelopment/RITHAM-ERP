@@ -34,7 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentFilterStatus = '';
   let searchQuery = '';
   let currentPage = 0;
-  const pageSize = 50;
+  let pageSize = 50;
   let totalElements = 0;
   let totalPages = 0;
   const collapsedGroupKeys = new Set();
@@ -70,12 +70,14 @@ document.addEventListener('DOMContentLoaded', () => {
       { key: 'LINING', label: 'LINING (Lining)' },
       { key: 'AV.',    label: 'AV. (Aari / Work)' },
       { key: 'SARI',   label: 'SARI (Saree Notes)' },
+      { key: 'NOTES',  label: 'NOTES (Extra)' },
     ],
     CHUDI: [
       { key: 'FN',    label: 'F.N. (Front Neck)' },
       { key: 'BN',    label: 'B.N. (Back Neck)' },
       { key: 'HB',    label: 'H.B. (High Bust)' },
       { key: 'L',     label: 'L (Top Length)' },
+      { key: 'F.L',   label: 'F.L (Full Length)' },
       { key: 'SS',    label: 'SS (Side Slit)' },
       { key: 'SL-1',  label: 'SL 1 (Sleeve Lth)' },
       { key: 'SL-2',  label: 'SL 2 (Sleeve Loose)' },
@@ -90,10 +92,13 @@ document.addEventListener('DOMContentLoaded', () => {
       { key: 'LNG',   label: 'LNG (Lining)' },
       { key: 'SHALL', label: 'SHALL (Shawl)' },
       { key: 'BD',    label: 'B.D. (Bottom Design)' },
+      { key: 'NOTES', label: 'NOTES (Extra)' },
     ],
   };
-  // Alias CHURIDAR → CHUDI template
+  // Alias CHURIDAR, FROCK, and HALF_SAREE → CHUDI 18-field template
   MEASUREMENT_TEMPLATES.CHURIDAR = MEASUREMENT_TEMPLATES.CHUDI;
+  MEASUREMENT_TEMPLATES.FROCK = MEASUREMENT_TEMPLATES.CHUDI;
+  MEASUREMENT_TEMPLATES.HALF_SAREE = MEASUREMENT_TEMPLATES.CHUDI;
 
   // ── DOM Element Cache ─────────────────────────────────────────────────────
   // Header / KPIs
@@ -629,7 +634,7 @@ document.addEventListener('DOMContentLoaded', () => {
         revGarmentType.classList.add('field-highlight-pulse');
         setTimeout(() => revGarmentType.classList.remove('field-highlight-pulse'), 1200);
         if (!revGarmentType.disabled && !revGarmentType.value) {
-          Toast.info('Garment type could not be determined. Please choose BLOUSE or CHUDI.');
+          Toast.info('Garment type could not be determined. Please choose BLOUSE, CHUDI, FROCK, or HALF SAREE.');
         } else {
           Toast.info(`Garment Type: ${revGarmentType.value || 'None'} ${revGarmentType.disabled ? '(auto-selected from image)' : '(user selected)'}`);
         }
@@ -952,7 +957,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (btnCopyJson) {
       btnCopyJson.addEventListener('click', () => {
         const text = revJsonPreview ? revJsonPreview.textContent : '{}';
-        navigator.clipboard?.writeText(text).then(() => {
+        Utils.copyToClipboard(text).then(() => {
           btnCopyJson.textContent = 'Copied!';
           setTimeout(() => { btnCopyJson.innerHTML = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copy JSON`; }, 1800);
         }).catch(() => Toast.info('Copy not supported in this browser'));
@@ -2050,21 +2055,27 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updatePaginationControls() {
     if (!paginationBar) return;
-    if (totalElements <= pageSize) {
-      paginationBar.style.display = 'none';
-      return;
+    if (typeof Utils.renderPagination === 'function') {
+      Utils.renderPagination(paginationBar, {
+        currentPage: currentPage + 1,
+        totalPages,
+        totalItems: totalElements,
+        pageSize,
+        itemLabel: 'documents',
+        pageSizeOptions: [10, 25, 50, 100],
+        toggleDisplay: true,
+        onPageChange: (nextPage) => {
+          currentPage = nextPage - 1;
+          loadBatchDocuments();
+        },
+        onPageSizeChange: (nextSize) => {
+          pageSize = nextSize;
+          currentPage = 0;
+          loadBatchDocuments();
+        },
+        scrollTarget: '#content',
+      });
     }
-
-    paginationBar.style.display = 'flex';
-    const start = currentPage * pageSize + 1;
-    const end = Math.min((currentPage + 1) * pageSize, totalElements);
-    if (paginationInfo) {
-      paginationInfo.textContent = `Showing ${start} to ${end} of ${totalElements} documents`;
-    }
-
-    if (currentPageNum) currentPageNum.textContent = String(currentPage + 1);
-    if (prevPageBtn) prevPageBtn.disabled = currentPage === 0;
-    if (nextPageBtn) nextPageBtn.disabled = currentPage >= totalPages - 1;
   }
 
   // ── Drag & Drop / File Upload ─────────────────────────────────────────────
@@ -2179,9 +2190,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
-    const activeBranchIdHeader = Storage.getActiveBranchId();
-    if (activeBranchIdHeader && activeBranchIdHeader !== 'ALL') {
-      headers[APP.BRANCH_HEADER || 'X-Branch-Id'] = String(activeBranchIdHeader);
+    const branchHeader = typeof Storage.getActiveBranchHeaderValue === 'function'
+      ? Storage.getActiveBranchHeaderValue()
+      : null;
+    if (branchHeader) {
+      headers[APP.BRANCH_HEADER || 'X-Branch-Id'] = branchHeader;
     }
 
     const response = await fetch(API.MIGRATION_BATCH_DOCUMENTS(batchId), {
@@ -3280,6 +3293,10 @@ document.addEventListener('DOMContentLoaded', () => {
       resolvedType = 'BLOUSE';
     } else if (gTypeRaw === 'CHUDI' || (gTypeRaw !== 'NEEDS_REVIEW' && (gTypeRaw.includes('CHUDI') || gTypeRaw.includes('CHURIDAR')))) {
       resolvedType = 'CHUDI';
+    } else if (gTypeRaw === 'HALF_SAREE' || gTypeRaw === 'HALF SAREE' || (gTypeRaw !== 'NEEDS_REVIEW' && (gTypeRaw.includes('HALF_SAREE') || (gTypeRaw.includes('HALF') && (gTypeRaw.includes('SAREE') || gTypeRaw.includes('SARI')))))) {
+      resolvedType = 'HALF_SAREE';
+    } else if (gTypeRaw === 'FROCK' || (gTypeRaw !== 'NEEDS_REVIEW' && gTypeRaw.includes('FROCK'))) {
+      resolvedType = 'FROCK';
     }
 
     if (resolvedType) {
@@ -3314,7 +3331,7 @@ document.addEventListener('DOMContentLoaded', () => {
         revGarmentTypeBadge.style.color = '#fbbf24';
         revGarmentTypeBadge.style.background = 'rgba(245,158,11,0.15)';
         revGarmentTypeBadge.style.borderColor = 'rgba(245,158,11,0.4)';
-        revGarmentTypeBadge.title = 'Garment type could not be confidently determined from top-center. Please choose BLOUSE or CHUDI.';
+        revGarmentTypeBadge.title = 'Garment type could not be confidently determined from top-center. Please choose BLOUSE, CHUDI, FROCK, or HALF SAREE.';
       }
     }
 
@@ -4045,7 +4062,7 @@ document.addEventListener('DOMContentLoaded', () => {
           throw new Error('Please fill in Customer Name and Mobile number before saving.');
         }
         if (!garmentType || garmentType === 'NEEDS_REVIEW') {
-          throw new Error('Please select Garment Type (BLOUSE or CHUDI) before saving.');
+          throw new Error('Please select Garment Type (BLOUSE, CHUDI, FROCK, or HALF SAREE) before saving.');
         }
         if (emptyMeasCount > 0) {
           throw new Error(`All data must be filled before saving! Please fill in ${emptyMeasCount} empty measurement field${emptyMeasCount > 1 ? 's' : ''} (or remove unused with ✕).`);

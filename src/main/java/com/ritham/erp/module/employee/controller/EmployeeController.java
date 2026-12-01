@@ -20,10 +20,12 @@ import java.util.List;
 public class EmployeeController {
 
     private final EmployeeService employeeService;
+    private final com.ritham.erp.module.auth.AuthService authService;
 
     @GetMapping
     public ResponseEntity<ApiResponse<PageResponse<EmployeeResponse>>> getEmployees(
             @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "false") boolean dashboardOnly,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "id") String sortBy,
@@ -31,7 +33,7 @@ public class EmployeeController {
         Pageable pageable = com.ritham.erp.common.util.PaginationUtils.safePageRequest(
                 page, size, sortBy, sortDir,
                 com.ritham.erp.common.util.PaginationUtils.EMPLOYEE_SORT_FIELDS, "id");
-        PageResponse<EmployeeResponse> response = employeeService.getEmployees(search, pageable);
+        PageResponse<EmployeeResponse> response = employeeService.getEmployees(search, dashboardOnly, pageable);
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
@@ -66,6 +68,30 @@ public class EmployeeController {
             @Valid @RequestBody UpdatePasswordRequest request) {
         employeeService.updatePassword(id, request);
         return ResponseEntity.ok(ApiResponse.success("Password updated successfully"));
+    }
+
+    @GetMapping("/{id}/reveal-password")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<PasswordRevealResponse>> revealOldPassword(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(employeeService.revealOldPassword(id)));
+    }
+
+    @PutMapping("/{id}/credentials")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<AccountCredentialsResponse>> updateAccountCredentials(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateAccountCredentialsRequest request,
+            @org.springframework.security.core.annotation.AuthenticationPrincipal com.ritham.erp.security.CustomUserDetails currentUser) {
+        EmployeeResponse updated = employeeService.updateAccountCredentials(id, request);
+        boolean isSelf = currentUser != null && currentUser.getEmployeeId().equals(updated.getId());
+        com.ritham.erp.module.auth.dto.LoginResponse newSession =
+                authService.refreshSessionAfterCredentialChange(updated.getId(), isSelf);
+        return ResponseEntity.ok(ApiResponse.success(
+                "Account credentials updated successfully",
+                AccountCredentialsResponse.builder()
+                        .employee(updated)
+                        .session(newSession)
+                        .build()));
     }
 
     @PatchMapping("/{id}/status")

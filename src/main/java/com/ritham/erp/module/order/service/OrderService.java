@@ -7,10 +7,17 @@ import com.ritham.erp.common.response.PageResponse;
 import com.ritham.erp.module.customer.entity.Customer;
 import com.ritham.erp.module.customer.repository.CustomerRepository;
 import com.ritham.erp.module.order.dto.CreateOrderRequest;
+import com.ritham.erp.module.order.dto.CancelOrderRequest;
+import com.ritham.erp.module.order.dto.GarmentItemRequest;
+import com.ritham.erp.module.order.dto.GarmentItemResponse;
+import com.ritham.erp.module.order.dto.OrderPaymentResponse;
+import com.ritham.erp.module.order.dto.RecordPaymentRequest;
 import com.ritham.erp.module.order.dto.OrderMapper;
 import com.ritham.erp.module.order.dto.OrderResponse;
 import com.ritham.erp.module.order.entity.CustomerOrder;
+import com.ritham.erp.module.order.entity.OrderGarmentItem;
 import com.ritham.erp.module.order.repository.CustomerOrderRepository;
+import com.ritham.erp.module.order.repository.OrderGarmentItemRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -23,8 +30,6 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ritham.erp.module.order.entity.OrderMeasurement;
 import com.ritham.erp.module.order.entity.OrderPayment;
 import com.ritham.erp.module.order.repository.OrderPaymentRepository;
-import com.ritham.erp.module.order.dto.OrderPaymentResponse;
-import com.ritham.erp.module.order.dto.RecordPaymentRequest;
 import com.ritham.erp.module.customer.dto.CustomerMeasurementResponse;
 import com.ritham.erp.module.customer.dto.SaveCustomerMeasurementRequest;
 import com.ritham.erp.module.customer.service.CustomerMeasurementService;
@@ -36,6 +41,7 @@ import tools.jackson.databind.ObjectMapper;
 import com.ritham.erp.common.constants.AppConstants;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -66,14 +72,17 @@ public class OrderService {
 
 
     // ── Payment Status Constants ───────────────────────────────────────────
-    public static final String PAYMENT_STATUS_PENDING      = "PENDING";
-    public static final String PAYMENT_STATUS_PARTIAL      = "PARTIAL";
-    public static final String PAYMENT_STATUS_PAID         = "PAID";
+    public static final String PAYMENT_STATUS_PENDING            = "PENDING";
+    public static final String PAYMENT_STATUS_PARTIAL            = "PARTIAL";
+    public static final String PAYMENT_STATUS_PAID               = "PAID";
+    public static final String PAYMENT_STATUS_REFUNDED           = "REFUNDED";
+    public static final String PAYMENT_STATUS_PARTIALLY_REFUNDED = "PARTIALLY_REFUNDED";
 
     // ── Payment Type Constants ─────────────────────────────────────────────
     public static final String PAYMENT_TYPE_ADVANCE        = "ADVANCE";
     public static final String PAYMENT_TYPE_PARTIAL        = "PARTIAL";
     public static final String PAYMENT_TYPE_FINAL          = "FINAL";
+    public static final String PAYMENT_TYPE_REFUND         = "REFUND";
 
     // ── Payment Mode Constants ─────────────────────────────────────────────
     public static final String PAYMENT_MODE_CASH           = "CASH";
@@ -83,6 +92,7 @@ public class OrderService {
     public static final String ORDER_DATE_PATTERN          = "yyyyMMdd";
     public static final String ORDER_NUMBER_PREFIX         = AppConstants.ORDER_NUMBER_PREFIX;
     public static final int MAX_ORDER_NUMBER_RETRIES       = 10;
+    public static final int MAX_GARMENT_TYPE_LENGTH        = 50;
     public static final Long DEFAULT_BRANCH_ID             = 1L;
     public static final String DEFAULT_COLLECTOR_NAME      = "Reception Desk";
     public static final String DEFAULT_CUSTOMER_NAME       = "Customer";
@@ -150,8 +160,11 @@ public class OrderService {
     private final CustomerMeasurementService customerMeasurementService;
     private final com.ritham.erp.module.branch.repository.BranchRepository branchRepository;
     private final OrderMapper             orderMapper;
+    public static final int MAX_GARMENT_QUANTITY = 100;
+
     private final ObjectMapper            objectMapper;
     private final ProductionStageRepository productionStageRepository;
+    private final OrderGarmentItemRepository orderGarmentItemRepository;
 
     @Autowired
     public OrderService(
@@ -163,7 +176,8 @@ public class OrderService {
             com.ritham.erp.module.branch.repository.BranchRepository branchRepository,
             OrderMapper orderMapper,
             ObjectMapper objectMapper,
-            ProductionStageRepository productionStageRepository
+            ProductionStageRepository productionStageRepository,
+            OrderGarmentItemRepository orderGarmentItemRepository
     ) {
         this.orderRepository = orderRepository;
         this.customerRepository = customerRepository;
@@ -174,6 +188,25 @@ public class OrderService {
         this.orderMapper = orderMapper;
         this.objectMapper = objectMapper;
         this.productionStageRepository = productionStageRepository;
+        this.orderGarmentItemRepository = orderGarmentItemRepository;
+    }
+
+    /**
+     * Overloaded constructor for backwards compatibility with tests and callers that do not supply OrderGarmentItemRepository.
+     */
+    public OrderService(
+            CustomerOrderRepository orderRepository,
+            CustomerRepository customerRepository,
+            OrderMeasurementRepository orderMeasurementRepository,
+            OrderPaymentRepository orderPaymentRepository,
+            CustomerMeasurementService customerMeasurementService,
+            com.ritham.erp.module.branch.repository.BranchRepository branchRepository,
+            OrderMapper orderMapper,
+            ObjectMapper objectMapper,
+            ProductionStageRepository productionStageRepository
+    ) {
+        this(orderRepository, customerRepository, orderMeasurementRepository, orderPaymentRepository,
+                customerMeasurementService, branchRepository, orderMapper, objectMapper, productionStageRepository, null);
     }
 
     /**
@@ -190,7 +223,7 @@ public class OrderService {
             ObjectMapper objectMapper
     ) {
         this(orderRepository, customerRepository, orderMeasurementRepository, orderPaymentRepository,
-                customerMeasurementService, branchRepository, orderMapper, objectMapper, null);
+                customerMeasurementService, branchRepository, orderMapper, objectMapper, null, null);
     }
 
 
@@ -298,13 +331,19 @@ public class OrderService {
             }
         }
 
+        Map<Long, List<GarmentItemResponse>> garmentItemMap = loadGarmentItemsByOrderIds(orderIds);
+
         Page<OrderResponse> dtoPage = page.map(order -> {
             String name = (order != null && order.getCustomerMobile() != null)
                     ? nameMap.getOrDefault(order.getCustomerMobile(), order.getCustomerMobile())
                     : DEFAULT_CUSTOMER_NAME;
             List<OrderPaymentResponse> payments = (order != null && order.getId() != null)
                     ? paymentMap.get(order.getId()) : null;
-            return orderMapper.toResponse(order, name, null, payments);
+            OrderResponse response = orderMapper.toResponse(order, name, null, payments);
+            if (order != null && order.getId() != null) {
+                attachGarmentItems(response, garmentItemMap.get(order.getId()));
+            }
+            return response;
         });
         return PageResponse.of(dtoPage);
     }
@@ -322,13 +361,30 @@ public class OrderService {
                 .map(c -> c.getCustomerName())
                 .orElse(order.getCustomerMobile());
         
-        Map<String, String> measurements = orderMeasurementRepository.findByOrderId(order.getId())
-                .map(m -> parseMeasurementsJson(m.getMeasurementsJson()))
-                .orElse(Collections.emptyMap());
+        List<OrderMeasurement> orderMeasurements = loadOrderMeasurements(order.getId());
+        Map<String, Map<String, String>> garmentMeasurements = new LinkedHashMap<>();
+        Map<String, String> flatMeasurements = new LinkedHashMap<>();
+        for (OrderMeasurement om : orderMeasurements) {
+            Map<String, String> parsed = parseMeasurementsJson(om.getMeasurementsJson());
+            String gKey = om.getGarmentType() != null && !om.getGarmentType().isBlank()
+                    ? om.getGarmentType().trim().toUpperCase()
+                    : "STANDARD";
+            garmentMeasurements.put(gKey, parsed);
+            flatMeasurements.putAll(parsed);
+        }
 
         List<OrderPaymentResponse> payments = getOrderPayments(order.getId());
+        List<GarmentItemResponse> garmentItems = loadOrderGarmentItems(order.getId());
 
-        return orderMapper.toResponse(order, name, measurements, payments);
+        OrderResponse response = orderMapper.toResponse(
+                order,
+                name,
+                flatMeasurements,
+                payments,
+                garmentMeasurements.isEmpty() ? null : garmentMeasurements
+        );
+        attachGarmentItems(response, garmentItems);
+        return response;
     }
 
     // ── Latest measurements for repeat customer ────────────────────────────
@@ -360,12 +416,17 @@ public class OrderService {
                         branchId, cleanMobile, org.springframework.data.domain.PageRequest.of(0, 1))
                 .stream().findFirst()
                 .map(order -> {
-                    Map<String, String> measurements = orderMeasurementRepository.findByOrderId(order.getId())
-                            .map(m -> parseMeasurementsJson(m.getMeasurementsJson()))
-                            .orElse(Collections.emptyMap());
+                    List<OrderMeasurement> omList = loadOrderMeasurements(order.getId());
+                    OrderMeasurement primary = omList.isEmpty() ? null : omList.get(0);
+                    Map<String, String> measurements = primary != null
+                            ? parseMeasurementsJson(primary.getMeasurementsJson())
+                            : Collections.emptyMap();
+                    String gType = primary != null && primary.getGarmentType() != null
+                            ? primary.getGarmentType()
+                            : order.getGarmentType();
                     Map<String, Object> res = new LinkedHashMap<>();
                     res.put("orderNumber", order.getOrderNumber());
-                    res.put("garmentType", order.getGarmentType());
+                    res.put("garmentType", gType);
                     res.put("lining", order.getLining());
                     res.put("measurements", measurements);
                     res.put("orderDate", order.getCreatedAt());
@@ -388,9 +449,28 @@ public class OrderService {
         Customer customer = customerRepository.findByCustomerMobile(req.getCustomerMobile().trim())
                 .orElseThrow(() -> new AppException(ErrorCode.CUSTOMER_NOT_FOUND));
 
+        List<GarmentItemResponse> normalizedGarmentItems = resolveGarmentItems(req);
+        BigDecimal garmentItemsTotal = BigDecimal.ZERO;
+        for (GarmentItemResponse item : normalizedGarmentItems) {
+            if (item != null && item.getSubtotalAmount() != null) {
+                garmentItemsTotal = garmentItemsTotal.add(item.getSubtotalAmount());
+            }
+        }
+
         BigDecimal advance  = req.getAdvanceAmount()  != null ? req.getAdvanceAmount()  : BigDecimal.ZERO;
         BigDecimal discount = req.getDiscountAmount() != null ? req.getDiscountAmount() : BigDecimal.ZERO;
-        BigDecimal total    = req.getTotalAmount()    != null ? req.getTotalAmount()    : BigDecimal.ZERO;
+        BigDecimal total;
+        if (req.getTotalAmount() == null) {
+            if (normalizedGarmentItems.isEmpty()) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED, "Total amount is required");
+            }
+            total = garmentItemsTotal;
+        } else {
+            total = req.getTotalAmount();
+            if (total.compareTo(BigDecimal.ZERO) == 0 && garmentItemsTotal.compareTo(BigDecimal.ZERO) > 0) {
+                total = garmentItemsTotal;
+            }
+        }
 
         if (total.compareTo(BigDecimal.ZERO) < 0) {
             throw new AppException(ErrorCode.VALIDATION_FAILED, "Total amount cannot be negative");
@@ -426,11 +506,20 @@ public class OrderService {
         if (branchId != null) {
             branch = branchRepository.findById(branchId).orElse(null);
         } else {
-            branch = branchRepository.findById(DEFAULT_BRANCH_ID).orElse(null);
+            branch = branchRepository.findById(DEFAULT_BRANCH_ID)
+                    .or(() -> branchRepository.findByIsActiveTrueOrderByCreatedAtAsc().stream().findFirst())
+                    .orElse(null);
         }
 
         String initialPaymentMode = (req.getPaymentMode() != null && !req.getPaymentMode().isBlank())
                 ? req.getPaymentMode().trim().toUpperCase() : PAYMENT_MODE_CASH;
+
+        List<String> selectedGarmentTypes = resolveGarmentTypes(req);
+        String joinedGarmentType = selectedGarmentTypes.isEmpty() ? null : String.join(", ", selectedGarmentTypes);
+        if (joinedGarmentType != null && joinedGarmentType.length() > MAX_GARMENT_TYPE_LENGTH) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "Selected garment types exceed maximum allowed length (" + MAX_GARMENT_TYPE_LENGTH + " characters)");
+        }
 
         CustomerOrder order = CustomerOrder.builder()
                 .orderNumber(generateOrderNumber())
@@ -443,8 +532,9 @@ public class OrderService {
                 .paymentMode(initialPaymentMode)
                 .status(STATUS_PENDING)
                 .paymentStatus(paymentStatus)
-                .garmentType(req.getGarmentType() != null && !req.getGarmentType().isBlank() ? req.getGarmentType().trim() : null)
-                .lining(req.getLining() != null && !req.getLining().isBlank() ? req.getLining().trim() : null)
+                .garmentType(joinedGarmentType)
+                .lining(normalizeOptionValue(req.getLining(), KNOWN_LINING_VALUES, "Lining option"))
+                .workType(normalizeOptionValue(req.getWorkType(), KNOWN_WORK_TYPE_VALUES, "Work type"))
                 .branch(branch)
                 .build();
 
@@ -462,19 +552,21 @@ public class OrderService {
             orderPaymentRepository.save(advancePayment);
         }
 
-        // Save measurements if garment type or measurements are provided
-
-        Map<String, String> savedMeasurements = Collections.emptyMap();
-        if (req.getGarmentType() != null && !req.getGarmentType().isBlank()) {
-            Map<String, String> reqMeasurements = req.getMeasurements() != null ? req.getMeasurements() : Collections.emptyMap();
+        // Save immutable measurement snapshot(s) — one row per selected garment type
+        Map<String, Map<String, String>> savedGarmentMeasurements = new LinkedHashMap<>();
+        Map<String, String> savedMeasurements = new LinkedHashMap<>();
+        for (String gType : selectedGarmentTypes) {
+            Map<String, String> reqMeasurements = resolveMeasurementsForGarment(
+                    req, gType, selectedGarmentTypes.size() == 1);
             String json = serializeMeasurements(reqMeasurements);
             OrderMeasurement om = OrderMeasurement.builder()
                     .orderId(saved.getId())
-                    .garmentType(req.getGarmentType().trim())
+                    .garmentType(gType)
                     .measurementsJson(json)
                     .build();
             orderMeasurementRepository.save(om);
-            savedMeasurements = reqMeasurements;
+            savedGarmentMeasurements.put(gType, reqMeasurements);
+            savedMeasurements.putAll(reqMeasurements);
 
             // Also persist/update customer profile measurements
             if (!reqMeasurements.isEmpty()) {
@@ -482,7 +574,7 @@ public class OrderService {
                     SaveCustomerMeasurementRequest cmReq = new SaveCustomerMeasurementRequest();
                     cmReq.setCustomerMobile(customer.getCustomerMobile());
                     cmReq.setCustomerName(customer.getCustomerName());
-                    cmReq.setGarmentType(req.getGarmentType().trim());
+                    cmReq.setGarmentType(gType);
                     cmReq.setMeasurements(reqMeasurements);
                     customerMeasurementService.saveOrUpdate(cmReq);
                 } catch (Exception e) {
@@ -491,17 +583,51 @@ public class OrderService {
             }
         }
 
+        // Save per-garment counts and per-unit pricing items
+        if (orderGarmentItemRepository != null && !normalizedGarmentItems.isEmpty()) {
+            List<OrderGarmentItem> garmentItemEntities = new ArrayList<>(normalizedGarmentItems.size());
+            for (GarmentItemResponse item : normalizedGarmentItems) {
+                garmentItemEntities.add(OrderGarmentItem.builder()
+                        .orderId(saved.getId())
+                        .garmentType(item.getGarmentType())
+                        .quantity(item.getQuantity())
+                        .unitPricesJson(serializeUnitPrices(item.getUnitPrices()))
+                        .deliveredUnitsJson("[]")
+                        .subtotalAmount(item.getSubtotalAmount())
+                        .build());
+            }
+            orderGarmentItemRepository.saveAll(garmentItemEntities);
+        }
+
         // Increment customer total orders counter
         customer.incrementOrderCount();
         customerRepository.save(customer);
 
-        return orderMapper.toResponse(saved, customer.getCustomerName(), savedMeasurements);
+        OrderResponse response;
+        if (selectedGarmentTypes.size() <= 1) {
+            response = orderMapper.toResponse(saved, customer.getCustomerName(), savedMeasurements);
+        } else {
+            response = orderMapper.toResponse(
+                    saved,
+                    customer.getCustomerName(),
+                    savedMeasurements,
+                    null,
+                    savedGarmentMeasurements
+            );
+        }
+        attachGarmentItems(response, normalizedGarmentItems);
+        return response;
     }
 
     // ── Update status (+ optional final payment collection) ───────────────
 
     @Transactional
-    public OrderResponse updateStatus(Long id, String newStatus, BigDecimal finalPayment, String paymentMode, Long assignedEmployeeId, String assignedEmployeeName, String receiverName, BigDecimal discountAmount) {
+    public OrderResponse updateStatus(Long id, String newStatus, BigDecimal finalPayment, String paymentMode, Long assignedEmployeeId, String assignedEmployeeName, String receiverName) {
+        return updateStatus(id, newStatus, finalPayment, paymentMode, assignedEmployeeId, assignedEmployeeName, receiverName, null);
+    }
+
+    @Transactional
+    public OrderResponse updateStatus(Long id, String newStatus, BigDecimal finalPayment, String paymentMode, Long assignedEmployeeId, String assignedEmployeeName, String receiverName, List<Map<String, Object>> deliveredItems) {
         CustomerOrder order = orderRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
 
@@ -510,31 +636,30 @@ public class OrderService {
         String targetStatus = (newStatus != null && !newStatus.isBlank())
                 ? newStatus.trim().toUpperCase()
                 : null;
+        boolean hasUnitSelection = deliveredItems != null && !deliveredItems.isEmpty();
+
+        String resolvedReceiver = resolveDeliveryReceiverName(order, receiverName);
+        if (hasUnitSelection) {
+            boolean allUnitsDelivered = applyDeliveredUnits(order, deliveredItems, resolvedReceiver);
+            if (allUnitsDelivered) {
+                targetStatus = STATUS_DELIVERED;
+            } else if (targetStatus != null && DELIVERED_STATUSES.contains(targetStatus)) {
+                // Partial handover: keep order in active delivery queue until remaining units are picked up
+                targetStatus = null;
+            }
+        }
+
         if (targetStatus != null) {
             validateStatusTransition(order.getStatus(), targetStatus);
         }
 
         BigDecimal currentPaid = order.getPaidAmount() != null ? order.getPaidAmount() : BigDecimal.ZERO;
-        if (discountAmount != null) {
-            if (discountAmount.compareTo(BigDecimal.ZERO) < 0) {
-                throw new AppException(ErrorCode.VALIDATION_FAILED, "Discount amount cannot be negative");
-            }
-            if (discountAmount.compareTo(order.getTotalAmount()) > 0) {
-                throw new AppException(ErrorCode.VALIDATION_FAILED, "Discount amount cannot exceed total order amount");
-            }
-            if (order.getTotalAmount().subtract(discountAmount).compareTo(currentPaid) < 0) {
-                throw new AppException(ErrorCode.VALIDATION_FAILED,
-                        "Discount cannot reduce net total below already paid amount (" + currentPaid + ")");
-            }
-        }
 
         if (finalPayment != null && finalPayment.compareTo(BigDecimal.ZERO) < 0) {
             throw new AppException(ErrorCode.VALIDATION_FAILED, "Payment amount cannot be negative");
         }
 
-        BigDecimal effectiveDiscount = discountAmount != null
-                ? discountAmount
-                : (order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO);
+        BigDecimal effectiveDiscount = order.getDiscountAmount() != null ? order.getDiscountAmount() : BigDecimal.ZERO;
         BigDecimal netTotal = order.getTotalAmount().subtract(effectiveDiscount);
         if (netTotal.compareTo(BigDecimal.ZERO) < 0) netTotal = BigDecimal.ZERO;
 
@@ -561,20 +686,12 @@ public class OrderService {
         }
 
         if (DELIVERED_STATUSES.contains(order.getStatus())) {
-            if (receiverName != null && !receiverName.isBlank()) {
-                order.setReceiverName(receiverName.trim());
-            } else if (order.getReceiverName() == null || order.getReceiverName().isBlank()) {
-                String fallback = customerRepository.findByCustomerMobile(order.getCustomerMobile())
-                        .map(c -> c.getCustomerName())
-                        .orElse(order.getCustomerMobile());
-                order.setReceiverName(fallback != null && !fallback.isBlank() ? fallback : DEFAULT_CUSTOMER_NAME);
+            order.setReceiverName(resolvedReceiver);
+            if (!hasUnitSelection) {
+                markAllGarmentUnitsDelivered(order, resolvedReceiver);
             }
         } else if (receiverName != null && !receiverName.isBlank()) {
             order.setReceiverName(receiverName.trim());
-        }
-
-        if (discountAmount != null) {
-            order.setDiscountAmount(discountAmount);
         }
 
         // Record final payment if provided and positive
@@ -610,19 +727,15 @@ public class OrderService {
         String name = customerRepository.findByCustomerMobile(saved.getCustomerMobile())
                 .map(c -> c.getCustomerName())
                 .orElse(saved.getCustomerMobile());
-        return orderMapper.toResponse(saved, name);
-    }
-
-    /** Convenience overload — backward compatible */
-    @Transactional
-    public OrderResponse updateStatus(Long id, String newStatus, BigDecimal finalPayment, String paymentMode, Long assignedEmployeeId, String assignedEmployeeName, String receiverName) {
-        return updateStatus(id, newStatus, finalPayment, paymentMode, assignedEmployeeId, assignedEmployeeName, receiverName, null);
+        OrderResponse response = orderMapper.toResponse(saved, name, null, getOrderPayments(saved.getId()));
+        attachGarmentItems(response, loadOrderGarmentItems(saved.getId()));
+        return response;
     }
 
     /** Convenience overload — backward compatible */
     @Transactional
     public OrderResponse updateStatus(Long id, String newStatus, BigDecimal finalPayment, String paymentMode, Long assignedEmployeeId, String assignedEmployeeName) {
-        return updateStatus(id, newStatus, finalPayment, paymentMode, assignedEmployeeId, assignedEmployeeName, null, null);
+        return updateStatus(id, newStatus, finalPayment, paymentMode, assignedEmployeeId, assignedEmployeeName, null);
     }
 
     /** Convenience overload — backward compatible */
@@ -644,10 +757,15 @@ public class OrderService {
     }
 
 
-    // ── Cancel order ───────────────────────────────────────────────────────
+    // ── Cancel order & Refund handling ─────────────────────────────────────
 
     @Transactional
     public OrderResponse cancelOrder(Long id) {
+        return cancelOrder(id, null);
+    }
+
+    @Transactional
+    public OrderResponse cancelOrder(Long id, CancelOrderRequest req) {
         CustomerOrder order = orderRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
 
@@ -658,12 +776,93 @@ public class OrderService {
             throw new AppException(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
         }
 
+        BigDecimal existingPaid = order.getPaidAmount() != null ? order.getPaidAmount() : BigDecimal.ZERO;
+        if (existingPaid.compareTo(BigDecimal.ZERO) < 0) existingPaid = BigDecimal.ZERO;
+
+        BigDecimal requestedRefund = (req != null && req.getRefundAmount() != null)
+                ? req.getRefundAmount()
+                : BigDecimal.ZERO;
+
+        if (requestedRefund.compareTo(BigDecimal.ZERO) < 0) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Refund amount cannot be negative");
+        }
+        if (requestedRefund.compareTo(existingPaid) > 0) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "Refund amount (" + requestedRefund + ") cannot exceed paid amount (" + existingPaid + ")");
+        }
+
+        String cleanReason = (req != null && req.getCancelReason() != null && !req.getCancelReason().isBlank())
+                ? req.getCancelReason().trim()
+                : null;
+        String resolvedRefundMode = resolveSinglePaymentMethod(
+                req != null ? req.getRefundMode() : null,
+                order.getPaymentMode());
+
         order.setStatus(STATUS_CANCELLED);
+        order.setRefundAmount(requestedRefund);
+        order.setRefundMode(requestedRefund.compareTo(BigDecimal.ZERO) > 0 ? resolvedRefundMode : null);
+        order.setCancelReason(cleanReason);
+        order.setCancelledAt(LocalDateTime.now());
+        order.setPaidAmount(existingPaid.subtract(requestedRefund));
+
+        if (requestedRefund.compareTo(BigDecimal.ZERO) > 0) {
+            ensureHistoricalLedgerBaseline(order, existingPaid);
+            OrderPayment refundPayment = OrderPayment.builder()
+                    .orderId(order.getId())
+                    .paymentType(PAYMENT_TYPE_REFUND)
+                    .paymentMethod(resolvedRefundMode)
+                    .amount(requestedRefund.negate())
+                    .paymentDate(LocalDateTime.now())
+                    .build();
+            orderPaymentRepository.save(refundPayment);
+        }
+
+        syncOrderPaymentState(order);
+
         CustomerOrder saved = orderRepository.save(order);
         String name = customerRepository.findByCustomerMobile(saved.getCustomerMobile())
                 .map(c -> c.getCustomerName())
                 .orElse(saved.getCustomerMobile());
-        return orderMapper.toResponse(saved, name);
+        return orderMapper.toResponse(saved, name, null, getOrderPayments(saved.getId()), null);
+    }
+
+    private void ensureHistoricalLedgerBaseline(CustomerOrder order, BigDecimal existingPaid) {
+        if (order.getId() == null || existingPaid.compareTo(BigDecimal.ZERO) <= 0) return;
+        List<OrderPayment> existingPayments = orderPaymentRepository.findByOrderIdOrderByPaymentDateAsc(order.getId());
+        BigDecimal ledgerSum = BigDecimal.ZERO;
+        if (existingPayments != null) {
+            for (OrderPayment p : existingPayments) {
+                if (p.getAmount() != null) {
+                    ledgerSum = ledgerSum.add(p.getAmount());
+                }
+            }
+        }
+        BigDecimal missingBaseline = existingPaid.subtract(ledgerSum);
+        if (missingBaseline.compareTo(BigDecimal.ZERO) > 0) {
+            OrderPayment baseline = OrderPayment.builder()
+                    .orderId(order.getId())
+                    .paymentType(PAYMENT_TYPE_ADVANCE)
+                    .paymentMethod(resolveSinglePaymentMethod(null, order.getPaymentMode()))
+                    .amount(missingBaseline)
+                    .paymentDate(order.getOrderDate() != null ? order.getOrderDate() : LocalDateTime.now())
+                    .build();
+            orderPaymentRepository.save(baseline);
+        }
+    }
+
+    private String resolveSinglePaymentMethod(String requestedMode, String orderPaymentMode) {
+        if (requestedMode != null && !requestedMode.isBlank()) {
+            return requestedMode.trim().toUpperCase();
+        }
+        if (orderPaymentMode != null && !orderPaymentMode.isBlank()
+                && !orderPaymentMode.contains(",")
+                && !PAYMENT_MODE_SPLIT.equalsIgnoreCase(orderPaymentMode.trim())) {
+            String normalized = orderPaymentMode.trim().toUpperCase();
+            if (normalized.length() <= 30) {
+                return normalized;
+            }
+        }
+        return PAYMENT_MODE_CASH;
     }
 
     // ── Stats ──────────────────────────────────────────────────────────────
@@ -1213,7 +1412,7 @@ public class OrderService {
                     }
                 }
             }
-            order.setPaidAmount(totalPaid);
+            order.setPaidAmount(totalPaid.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO : totalPaid);
             if (!methods.isEmpty()) {
                 String compositeMode = String.join(", ", methods);
                 if (compositeMode.length() > 30) {
@@ -1228,6 +1427,19 @@ public class OrderService {
         if (netTotal.compareTo(BigDecimal.ZERO) < 0) netTotal = BigDecimal.ZERO;
 
         BigDecimal paid = order.getPaidAmount() != null ? order.getPaidAmount() : BigDecimal.ZERO;
+        if (STATUS_CANCELLED.equalsIgnoreCase(order.getStatus())) {
+            BigDecimal refund = order.getRefundAmount() != null ? order.getRefundAmount() : BigDecimal.ZERO;
+            if (refund.compareTo(BigDecimal.ZERO) > 0) {
+                order.setPaymentStatus(paid.compareTo(BigDecimal.ZERO) <= 0
+                        ? PAYMENT_STATUS_REFUNDED
+                        : PAYMENT_STATUS_PARTIALLY_REFUNDED);
+            } else if (paid.compareTo(BigDecimal.ZERO) > 0) {
+                order.setPaymentStatus(paid.compareTo(netTotal) >= 0 ? PAYMENT_STATUS_PAID : PAYMENT_STATUS_PARTIAL);
+            } else {
+                order.setPaymentStatus(PAYMENT_STATUS_PENDING);
+            }
+            return;
+        }
         if (paid.compareTo(netTotal) >= 0 && (paid.compareTo(BigDecimal.ZERO) > 0 || netTotal.compareTo(BigDecimal.ZERO) == 0)) {
             order.setPaymentStatus(PAYMENT_STATUS_PAID);
         } else if (paid.compareTo(BigDecimal.ZERO) > 0) {
@@ -1445,6 +1657,452 @@ public class OrderService {
             candidate = ORDER_NUMBER_PREFIX + date + "-" + seq;
         }
         return candidate;
+    }
+
+    private List<OrderMeasurement> loadOrderMeasurements(Long orderId) {
+        if (orderId == null) return Collections.emptyList();
+        List<OrderMeasurement> rows = orderMeasurementRepository.findAllByOrderIdOrderByIdAsc(orderId);
+        if (rows != null && !rows.isEmpty()) {
+            return rows;
+        }
+        return orderMeasurementRepository.findByOrderId(orderId)
+                .map(List::of)
+                .orElse(Collections.emptyList());
+    }
+
+    private List<String> parseGarmentTypesFromString(String raw) {
+        if (raw == null || raw.isBlank()) return Collections.emptyList();
+        Set<String> types = new LinkedHashSet<>();
+        for (String part : raw.split(",")) {
+            if (part != null && !part.isBlank()) {
+                types.add(part.trim().toUpperCase());
+            }
+        }
+        return new ArrayList<>(types);
+    }
+
+    private List<String> resolveGarmentTypes(CreateOrderRequest req) {
+        Set<String> types = new LinkedHashSet<>();
+        if (req.getGarmentTypes() != null) {
+            for (String t : req.getGarmentTypes()) {
+                if (t != null && !t.isBlank()) {
+                    types.add(t.trim().toUpperCase());
+                }
+            }
+        }
+        if (types.isEmpty() && req.getGarmentType() != null && !req.getGarmentType().isBlank()) {
+            types.addAll(parseGarmentTypesFromString(req.getGarmentType()));
+        }
+        if (req.getGarmentMeasurements() != null) {
+            for (String k : req.getGarmentMeasurements().keySet()) {
+                if (k != null && !k.isBlank()) {
+                    types.add(k.trim().toUpperCase());
+                }
+            }
+        }
+        if (req.getGarmentItems() != null) {
+            for (GarmentItemRequest item : req.getGarmentItems()) {
+                if (item != null && item.getGarmentType() != null && !item.getGarmentType().isBlank()) {
+                    types.add(item.getGarmentType().trim().toUpperCase());
+                }
+            }
+        }
+        return new ArrayList<>(types);
+    }
+
+    private static final Set<String> KNOWN_LINING_VALUES = Set.of("WITH_LINING", "WITHOUT_LINING");
+    private static final Set<String> KNOWN_WORK_TYPE_VALUES = Set.of("HAND_WORK", "MACHINE_WORK", "HAND_AND_MACHINE");
+
+    private String normalizeOptionValue(String rawValue, Set<String> knownEnumValues, String fieldLabel) {
+        if (rawValue == null || rawValue.isBlank()) return null;
+        String trimmed = rawValue.trim();
+        if (trimmed.length() > MAX_GARMENT_TYPE_LENGTH) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    fieldLabel + " exceeds maximum allowed length (" + MAX_GARMENT_TYPE_LENGTH + " characters)");
+        }
+        String upper = trimmed.toUpperCase();
+        return knownEnumValues.contains(upper) ? upper : trimmed;
+    }
+
+    private List<GarmentItemResponse> resolveGarmentItems(CreateOrderRequest req) {
+        if (req.getGarmentItems() == null || req.getGarmentItems().isEmpty()) {
+            return Collections.emptyList();
+        }
+        Map<String, GarmentItemResponse> merged = new LinkedHashMap<>();
+        for (GarmentItemRequest item : req.getGarmentItems()) {
+            if (item == null) continue;
+            if (item.getGarmentType() == null || item.getGarmentType().isBlank()) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED, "Garment type cannot be blank in garment items");
+            }
+            String gType = item.getGarmentType().trim().toUpperCase();
+            int qty = item.getQuantity() != null ? item.getQuantity() : 1;
+            if (qty < 1 || qty > MAX_GARMENT_QUANTITY) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED,
+                        "Quantity for garment " + gType + " must be between 1 and " + MAX_GARMENT_QUANTITY);
+            }
+
+            List<BigDecimal> rawPrices = item.getUnitPrices() != null ? item.getUnitPrices() : Collections.emptyList();
+            for (BigDecimal rawPrice : rawPrices) {
+                if (rawPrice != null && rawPrice.compareTo(BigDecimal.ZERO) < 0) {
+                    throw new AppException(ErrorCode.VALIDATION_FAILED,
+                            "Unit price for garment " + gType + " cannot be negative");
+                }
+            }
+
+            List<BigDecimal> normalizedPrices = new ArrayList<>(qty);
+            BigDecimal subtotal = BigDecimal.ZERO;
+            for (int i = 0; i < qty; i++) {
+                BigDecimal unitPrice = (i < rawPrices.size() && rawPrices.get(i) != null)
+                        ? rawPrices.get(i).setScale(2, RoundingMode.HALF_UP)
+                        : BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP);
+                normalizedPrices.add(unitPrice);
+                subtotal = subtotal.add(unitPrice);
+            }
+            subtotal = subtotal.setScale(2, RoundingMode.HALF_UP);
+
+            GarmentItemResponse existing = merged.get(gType);
+            if (existing == null) {
+                merged.put(gType, GarmentItemResponse.builder()
+                        .garmentType(gType)
+                        .quantity(qty)
+                        .unitPrices(normalizedPrices)
+                        .subtotalAmount(subtotal)
+                        .build());
+            } else {
+                int combinedQty = existing.getQuantity() + qty;
+                if (combinedQty > MAX_GARMENT_QUANTITY) {
+                    throw new AppException(ErrorCode.VALIDATION_FAILED,
+                            "Quantity for garment " + gType + " must be between 1 and " + MAX_GARMENT_QUANTITY);
+                }
+                List<BigDecimal> combinedPrices = new ArrayList<>(existing.getUnitPrices());
+                combinedPrices.addAll(normalizedPrices);
+                existing.setQuantity(combinedQty);
+                existing.setUnitPrices(combinedPrices);
+                existing.setSubtotalAmount(existing.getSubtotalAmount().add(subtotal).setScale(2, RoundingMode.HALF_UP));
+            }
+        }
+        return new ArrayList<>(merged.values());
+    }
+
+    private List<GarmentItemResponse> loadOrderGarmentItems(Long orderId) {
+        if (orderId == null || orderGarmentItemRepository == null) return Collections.emptyList();
+        List<OrderGarmentItem> rows = orderGarmentItemRepository.findAllByOrderIdOrderByIdAsc(orderId);
+        if (rows == null || rows.isEmpty()) return Collections.emptyList();
+        return rows.stream().map(this::toGarmentItemResponse).filter(Objects::nonNull).toList();
+    }
+
+    private Map<Long, List<GarmentItemResponse>> loadGarmentItemsByOrderIds(Collection<Long> orderIds) {
+        if (orderIds == null || orderIds.isEmpty() || orderGarmentItemRepository == null) {
+            return Collections.emptyMap();
+        }
+        List<OrderGarmentItem> rows = orderGarmentItemRepository.findAllByOrderIdInOrderByIdAsc(orderIds);
+        if (rows == null || rows.isEmpty()) return Collections.emptyMap();
+        Map<Long, List<GarmentItemResponse>> map = new HashMap<>();
+        for (OrderGarmentItem row : rows) {
+            if (row != null && row.getOrderId() != null) {
+                GarmentItemResponse item = toGarmentItemResponse(row);
+                if (item != null) {
+                    map.computeIfAbsent(row.getOrderId(), k -> new ArrayList<>()).add(item);
+                }
+            }
+        }
+        return map;
+    }
+
+    private GarmentItemResponse toGarmentItemResponse(OrderGarmentItem row) {
+        if (row == null) return null;
+        List<BigDecimal> parsedPrices = parseUnitPricesJson(row.getUnitPricesJson());
+        List<GarmentItemResponse.DeliveredUnitInfo> deliveredUnits = parseDeliveredUnitsJson(row.getDeliveredUnitsJson());
+        BigDecimal subtotal = row.getSubtotalAmount() != null
+                ? row.getSubtotalAmount().setScale(2, RoundingMode.HALF_UP)
+                : sumBigDecimals(parsedPrices).setScale(2, RoundingMode.HALF_UP);
+        return GarmentItemResponse.builder()
+                .garmentType(row.getGarmentType())
+                .quantity(row.getQuantity() != null ? row.getQuantity() : 1)
+                .unitPrices(parsedPrices)
+                .subtotalAmount(subtotal)
+                .deliveredUnits(deliveredUnits)
+                .build();
+    }
+
+    private String resolveDeliveryReceiverName(CustomerOrder order, String receiverName) {
+        if (receiverName != null && !receiverName.isBlank()) {
+            return receiverName.trim();
+        }
+        if (order.getReceiverName() != null && !order.getReceiverName().isBlank()) {
+            return order.getReceiverName().trim();
+        }
+        String fallback = customerRepository.findByCustomerMobile(order.getCustomerMobile())
+                .map(c -> c != null ? c.getCustomerName() : null)
+                .orElse(order.getCustomerMobile());
+        return (fallback != null && !fallback.isBlank()) ? fallback : DEFAULT_CUSTOMER_NAME;
+    }
+
+    private boolean applyDeliveredUnits(CustomerOrder order, List<Map<String, Object>> deliveredItems, String receiverName) {
+        String current = order.getStatus() != null ? order.getStatus().trim().toUpperCase() : STATUS_PENDING;
+        if (STATUS_CANCELLED.equals(current)) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Cannot deliver units for a cancelled order");
+        }
+        if (DELIVERED_STATUSES.contains(current)) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Order is already fully delivered");
+        }
+        if (orderGarmentItemRepository == null) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Garment unit tracking is unavailable");
+        }
+        List<OrderGarmentItem> itemRows = orderGarmentItemRepository.findAllByOrderIdOrderByIdAsc(order.getId());
+        if (itemRows == null || itemRows.isEmpty()) {
+            itemRows = materializeLegacyGarmentItems(order);
+        }
+        if (itemRows == null || itemRows.isEmpty()) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Order has no itemized garment units");
+        }
+
+        Map<String, OrderGarmentItem> rowByType = new LinkedHashMap<>();
+        Map<Long, List<GarmentItemResponse.DeliveredUnitInfo>> unitsByRowId = new LinkedHashMap<>();
+        for (OrderGarmentItem row : itemRows) {
+            if (row == null || row.getGarmentType() == null) continue;
+            rowByType.put(row.getGarmentType().trim().toUpperCase(), row);
+            unitsByRowId.put(row.getId(), new ArrayList<>(parseDeliveredUnitsJson(row.getDeliveredUnitsJson())));
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        int newlyDeliveredCount = 0;
+
+        for (Map<String, Object> entry : deliveredItems) {
+            if (entry == null) continue;
+            Object typeObj = entry.get("garmentType");
+            String gType = typeObj != null ? typeObj.toString().trim().toUpperCase() : "";
+            OrderGarmentItem targetRow = rowByType.get(gType);
+            if (targetRow == null) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED, "Unknown garment type for order: " + gType);
+            }
+            int qty = targetRow.getQuantity() != null ? targetRow.getQuantity() : 1;
+            List<GarmentItemResponse.DeliveredUnitInfo> rowDelivered = unitsByRowId.get(targetRow.getId());
+            Set<Integer> alreadyDeliveredIdx = new HashSet<>();
+            for (GarmentItemResponse.DeliveredUnitInfo info : rowDelivered) {
+                if (info.getUnitIndex() != null) alreadyDeliveredIdx.add(info.getUnitIndex());
+            }
+
+            Object rawIndices = entry.get("unitIndices");
+            if (!(rawIndices instanceof List<?> idxList)) continue;
+            for (Object rawIdx : idxList) {
+                if (rawIdx == null) continue;
+                int unitIdx;
+                try {
+                    unitIdx = Integer.parseInt(rawIdx.toString().trim());
+                } catch (NumberFormatException ex) {
+                    throw new AppException(ErrorCode.VALIDATION_FAILED, "Invalid unit index: " + rawIdx);
+                }
+                if (unitIdx < 0 || unitIdx >= qty) {
+                    throw new AppException(ErrorCode.VALIDATION_FAILED,
+                            "Unit #" + (unitIdx + 1) + " is out of range for " + gType + " (qty " + qty + ")");
+                }
+                if (alreadyDeliveredIdx.contains(unitIdx)) {
+                    throw new AppException(ErrorCode.VALIDATION_FAILED,
+                            gType + " unit #" + (unitIdx + 1) + " is already delivered");
+                }
+                alreadyDeliveredIdx.add(unitIdx);
+                rowDelivered.add(GarmentItemResponse.DeliveredUnitInfo.builder()
+                        .unitIndex(unitIdx)
+                        .receiverName(receiverName)
+                        .deliveredAt(now)
+                        .build());
+                newlyDeliveredCount++;
+            }
+            rowDelivered.sort(Comparator.comparingInt(u -> u.getUnitIndex() != null ? u.getUnitIndex() : 0));
+        }
+
+        if (newlyDeliveredCount == 0) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Select at least one undelivered garment unit");
+        }
+
+        boolean allDelivered = true;
+        for (OrderGarmentItem row : itemRows) {
+            int qty = row.getQuantity() != null ? row.getQuantity() : 1;
+            List<GarmentItemResponse.DeliveredUnitInfo> rowDelivered = unitsByRowId.getOrDefault(row.getId(), Collections.emptyList());
+            row.setDeliveredUnitsJson(serializeDeliveredUnits(rowDelivered));
+            if (rowDelivered.size() < qty) {
+                allDelivered = false;
+            }
+        }
+        orderGarmentItemRepository.saveAll(itemRows);
+        return allDelivered;
+    }
+
+    private void markAllGarmentUnitsDelivered(CustomerOrder order, String receiverName) {
+        if (order == null || order.getId() == null || orderGarmentItemRepository == null) return;
+        List<OrderGarmentItem> itemRows = orderGarmentItemRepository.findAllByOrderIdOrderByIdAsc(order.getId());
+        if (itemRows == null || itemRows.isEmpty()) {
+            itemRows = materializeLegacyGarmentItems(order);
+        }
+        if (itemRows == null || itemRows.isEmpty()) return;
+
+        LocalDateTime now = LocalDateTime.now();
+        boolean changed = false;
+        for (OrderGarmentItem row : itemRows) {
+            int qty = row.getQuantity() != null ? row.getQuantity() : 1;
+            List<GarmentItemResponse.DeliveredUnitInfo> list = new ArrayList<>(parseDeliveredUnitsJson(row.getDeliveredUnitsJson()));
+            Set<Integer> seen = new HashSet<>();
+            for (GarmentItemResponse.DeliveredUnitInfo info : list) {
+                if (info.getUnitIndex() != null) seen.add(info.getUnitIndex());
+            }
+            boolean rowChanged = false;
+            for (int i = 0; i < qty; i++) {
+                if (!seen.contains(i)) {
+                    list.add(GarmentItemResponse.DeliveredUnitInfo.builder()
+                            .unitIndex(i)
+                            .receiverName(receiverName)
+                            .deliveredAt(now)
+                            .build());
+                    rowChanged = true;
+                }
+            }
+            if (rowChanged) {
+                list.sort(Comparator.comparingInt(u -> u.getUnitIndex() != null ? u.getUnitIndex() : 0));
+                row.setDeliveredUnitsJson(serializeDeliveredUnits(list));
+                changed = true;
+            }
+        }
+        if (changed) {
+            orderGarmentItemRepository.saveAll(itemRows);
+        }
+    }
+
+    private List<OrderGarmentItem> materializeLegacyGarmentItems(CustomerOrder order) {
+        if (order == null || order.getId() == null || orderGarmentItemRepository == null) {
+            return Collections.emptyList();
+        }
+        List<String> types = parseGarmentTypesFromString(order.getGarmentType());
+        if (types.isEmpty()) {
+            return Collections.emptyList();
+        }
+        BigDecimal total = order.getTotalAmount() != null && order.getTotalAmount().compareTo(BigDecimal.ZERO) > 0
+                ? order.getTotalAmount()
+                : BigDecimal.ZERO;
+        BigDecimal countBd = BigDecimal.valueOf(types.size());
+        BigDecimal baseShare = total.compareTo(BigDecimal.ZERO) > 0
+                ? total.divide(countBd, 2, RoundingMode.DOWN)
+                : BigDecimal.ZERO;
+        BigDecimal remainder = total.subtract(baseShare.multiply(countBd));
+
+        List<OrderGarmentItem> created = new ArrayList<>(types.size());
+        for (int i = 0; i < types.size(); i++) {
+            String gType = types.get(i);
+            BigDecimal share = (i == types.size() - 1) ? baseShare.add(remainder) : baseShare;
+            List<BigDecimal> prices = share.compareTo(BigDecimal.ZERO) > 0
+                    ? List.of(share.setScale(2, RoundingMode.HALF_UP))
+                    : Collections.emptyList();
+            created.add(OrderGarmentItem.builder()
+                    .orderId(order.getId())
+                    .garmentType(gType)
+                    .quantity(1)
+                    .unitPricesJson(serializeUnitPrices(prices))
+                    .deliveredUnitsJson("[]")
+                    .subtotalAmount(share.setScale(2, RoundingMode.HALF_UP))
+                    .build());
+        }
+        return orderGarmentItemRepository.saveAll(created);
+    }
+
+    private String serializeDeliveredUnits(List<GarmentItemResponse.DeliveredUnitInfo> units) {
+        if (units == null || units.isEmpty()) return "[]";
+        try {
+            return objectMapper.writeValueAsString(units);
+        } catch (Exception e) {
+            return "[]";
+        }
+    }
+
+    private List<GarmentItemResponse.DeliveredUnitInfo> parseDeliveredUnitsJson(String json) {
+        if (json == null || json.isBlank()) return Collections.emptyList();
+        try {
+            List<?> raw = objectMapper.readValue(json, List.class);
+            List<GarmentItemResponse.DeliveredUnitInfo> result = new ArrayList<>(raw.size());
+            for (Object item : raw) {
+                if (item instanceof Map<?, ?> map) {
+                    Object idxObj = map.get("unitIndex");
+                    if (idxObj == null) continue;
+                    Integer idx = Integer.parseInt(idxObj.toString());
+                    String rec = map.get("receiverName") != null ? map.get("receiverName").toString() : null;
+                    LocalDateTime ts = null;
+                    if (map.get("deliveredAt") != null) {
+                        try {
+                            ts = LocalDateTime.parse(map.get("deliveredAt").toString());
+                        } catch (Exception ignored) { }
+                    }
+                    result.add(GarmentItemResponse.DeliveredUnitInfo.builder()
+                            .unitIndex(idx)
+                            .receiverName(rec)
+                            .deliveredAt(ts)
+                            .build());
+                } else if (item instanceof Number num) {
+                    result.add(GarmentItemResponse.DeliveredUnitInfo.builder()
+                            .unitIndex(num.intValue())
+                            .build());
+                }
+            }
+            return result;
+        } catch (Exception e) {
+            return Collections.emptyList();
+        }
+    }
+
+    private BigDecimal sumBigDecimals(Collection<BigDecimal> amounts) {
+        BigDecimal total = BigDecimal.ZERO;
+        if (amounts == null) return total;
+        for (BigDecimal amount : amounts) {
+            if (amount != null) {
+                total = total.add(amount);
+            }
+        }
+        return total;
+    }
+
+    private void attachGarmentItems(OrderResponse response, List<GarmentItemResponse> items) {
+        if (response != null && items != null && !items.isEmpty()) {
+            response.setGarmentItems(items);
+        }
+    }
+
+    private String serializeUnitPrices(List<BigDecimal> prices) {
+        if (prices == null || prices.isEmpty()) return "[]";
+        try {
+            return objectMapper.writeValueAsString(prices);
+        } catch (Exception e) {
+            return "[]";
+        }
+    }
+
+    private List<BigDecimal> parseUnitPricesJson(String json) {
+        if (json == null || json.isBlank()) return Collections.emptyList();
+        try {
+            List<?> raw = objectMapper.readValue(json, List.class);
+            List<BigDecimal> prices = new ArrayList<>(raw.size());
+            for (Object val : raw) {
+                if (val != null) {
+                    prices.add(new BigDecimal(val.toString()).setScale(2, RoundingMode.HALF_UP));
+                }
+            }
+            return prices;
+        } catch (Exception e) {
+            return Collections.emptyList();
+        }
+    }
+
+    private Map<String, String> resolveMeasurementsForGarment(
+            CreateOrderRequest req, String garmentType, boolean singleGarmentOrder) {
+        if (req.getGarmentMeasurements() != null) {
+            for (Map.Entry<String, Map<String, String>> entry : req.getGarmentMeasurements().entrySet()) {
+                if (entry.getKey() != null && entry.getKey().trim().equalsIgnoreCase(garmentType)
+                        && entry.getValue() != null) {
+                    return entry.getValue();
+                }
+            }
+        }
+        if (singleGarmentOrder && req.getMeasurements() != null) {
+            return req.getMeasurements();
+        }
+        return Collections.emptyMap();
     }
 
     private Map<String, String> parseMeasurementsJson(String json) {

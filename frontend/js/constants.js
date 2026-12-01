@@ -34,10 +34,12 @@ const API = {
   HEALTH:  `${API_HOST}/actuator/health`,
 
   // Auth
-  LOGIN:   `${API_BASE_URL}/auth/login`,
-  LOGOUT:  `${API_BASE_URL}/auth/logout`,
-  REFRESH: `${API_BASE_URL}/auth/refresh`,
-  ME:      `${API_BASE_URL}/auth/me`,
+  LOGIN:             `${API_BASE_URL}/auth/login`,
+  QUICK_LOGIN_USERS: `${API_BASE_URL}/auth/quick-login-users`,
+  QUICK_LOGIN:       `${API_BASE_URL}/auth/quick-login`,
+  LOGOUT:            `${API_BASE_URL}/auth/logout`,
+  REFRESH:           `${API_BASE_URL}/auth/refresh`,
+  ME:                `${API_BASE_URL}/auth/me`,
 
   // Branches
   BRANCHES:        `${API_BASE_URL}/branches`,
@@ -124,6 +126,7 @@ const API = {
   BACKUP_STATUS:              `${API_BASE_URL}/admin/backup/status`,
   BACKUP_LOCATIONS:           `${API_BASE_URL}/admin/backup/locations`,
   BACKUP_DIRECTORIES:         `${API_BASE_URL}/admin/backup/directories`,
+  BACKUP_NATIVE_PICKER:       `${API_BASE_URL}/admin/backup/directories/native-picker`,
   BACKUP_SET_LOCATION:        `${API_BASE_URL}/admin/backup/location`,
   BACKUP_SCHEDULE:            `${API_BASE_URL}/admin/backup/schedule`,
   BACKUP_FILES:               `${API_BASE_URL}/admin/backup/files`,
@@ -189,10 +192,11 @@ const APP = {
   NAME:        'Ritham ERP',
   VERSION:     '1.0.0',
   COMPANY:     'Ritham Garments',
-  TOKEN_KEY:     'ritham_access_token',
-  REFRESH_KEY:   'ritham_refresh_token',
-  USER_KEY:      'ritham_user',
-  BRANCH_HEADER: 'X-Branch-Id',
+  TOKEN_KEY:       'ritham_access_token',
+  REFRESH_KEY:     'ritham_refresh_token',
+  USER_KEY:        'ritham_user',
+  SAVED_USERS_KEY: 'ritham_saved_login_users',
+  BRANCH_HEADER:   'X-Branch-Id',
 };
 
 // ── HTTP Status ──────────────────────────────────────────────────────────────

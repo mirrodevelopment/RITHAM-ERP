@@ -20,7 +20,7 @@
     <link rel="stylesheet" href="../../css/utilities.css" />
     <link rel="stylesheet" href="production.css" />
   </head>
-  <body>
+  <body class="has-bottom-nav">
     <div class="app-layout" id="app">
       <!-- Sidebar -->
       <aside class="sidebar" id="sidebar"></aside>
@@ -34,18 +34,37 @@
         <header class="header" id="header"></header>
 
         <!-- Main Content -->
-        <main class="content">
+        <main class="content" id="content">
           <div class="content-inner">
             <!-- Page Header -->
             <div class="page-header">
               <div class="page-header-left">
-                <h1 class="page-title">Production Department Workstations</h1>
+                <h1 class="page-title">
+                  <span class="pw-desktop-only">Production Department Workstations</span>
+                  <span class="pw-mobile-only">Production Workflow</span>
+                </h1>
                 <p class="page-subtitle">
-                  Separate Department Pages &amp; Stage Progression Tracking
+                  <span class="pw-desktop-only">Separate Department Pages &amp; Stage Progression Tracking</span>
+                  <span class="pw-mobile-only">Department Stage Workstations</span>
                 </p>
               </div>
-              <div class="page-header-actions">
-                <button class="btn btn-secondary" id="refreshBtn">
+              <div class="page-header-actions pw-summary-card">
+                <div class="pw-summary-left">
+                  <div class="pw-summary-icon" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                      <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                      <polyline points="2 12 12 17 22 12"></polyline>
+                      <polyline points="2 17 12 22 22 17"></polyline>
+                    </svg>
+                  </div>
+                  <div class="pw-summary-body">
+                    <div class="pw-summary-label">Total Active Orders</div>
+                    <div class="pw-summary-value" id="wsTotalActiveCount">0</div>
+                    <div class="pw-summary-sub">Across all production stages</div>
+                  </div>
+                </div>
+                <div class="pw-summary-divider" aria-hidden="true"></div>
+                <button class="btn btn-secondary pw-refresh-btn" id="refreshBtn">
                   <svg
                     width="14"
                     height="14"
@@ -62,8 +81,18 @@
                       d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"
                     ></path>
                   </svg>
-                  Refresh Stages
+                  <span>Refresh<span class="pw-desktop-only"> Stages</span></span>
                 </button>
+              </div>
+            </div>
+
+            <!-- Mobile Section Header + Stage Switcher -->
+            <div class="pw-dept-section-bar">
+              <h2 class="pw-dept-section-title">Production Departments</h2>
+              <div class="pw-stage-pill-wrap">
+                <select id="wsDeptQuickSelect" class="pw-stage-pill-select" aria-label="Filter or jump to stage">
+                  <option value="ALL">All Stages (0)</option>
+                </select>
               </div>
             </div>
 
@@ -79,10 +108,10 @@
               style="margin-top: 20px"
             >
               <div
-                class="card-header flex items-center justify-between"
+                class="card-header flex items-center justify-between pw-ws-header"
                 style="padding: 16px 20px"
               >
-                <div>
+                <div class="pw-ws-title-group">
                   <div
                     class="card-title"
                     id="currentStageTitle"
@@ -91,6 +120,7 @@
                       font-weight: 700;
                       display: flex;
                       align-items: center;
+                      flex-wrap: wrap;
                       gap: 8px;
                     "
                   >
@@ -109,8 +139,8 @@
                     Department Workstation — 0 Jobs active
                   </div>
                 </div>
-                <div style="display: flex; align-items: center; gap: 10px">
-                  <div class="search-bar" style="width: 240px">
+                <div class="mobile-wrap-row pw-ws-controls" style="gap: 10px;">
+                  <div class="search-bar pw-ws-search-bar" style="width: 240px">
                     <svg
                       width="15"
                       height="15"
@@ -125,10 +155,37 @@
                       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
                     <input
-                      type="text"
+                      type="search"
                       id="stageOrderSearch"
+                      name="wsOrderFilterQuery"
                       placeholder="Search orders in stage..."
+                      autocomplete="off"
+                      autocorrect="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      data-lpignore="true"
+                      data-form-type="other"
                     />
+                  </div>
+                  <div class="pw-ws-filter-wrap" title="Filter workstation orders">
+                    <button type="button" class="pw-ws-filter-btn" id="wsStaffFilterBtn" aria-label="Filter workstation orders">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="4" y1="21" x2="4" y2="14"></line>
+                        <line x1="4" y1="10" x2="4" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12" y2="3"></line>
+                        <line x1="20" y1="21" x2="20" y2="16"></line>
+                        <line x1="20" y1="12" x2="20" y2="3"></line>
+                        <line x1="1" y1="14" x2="7" y2="14"></line>
+                        <line x1="9" y1="8" x2="15" y2="8"></line>
+                        <line x1="17" y1="16" x2="23" y2="16"></line>
+                      </svg>
+                    </button>
+                    <select id="wsStaffFilter" class="pw-ws-filter-select" aria-label="Filter workstation orders">
+                      <option value="ALL">All Orders</option>
+                      <option value="ASSIGNED">Staff Assigned</option>
+                      <option value="UNASSIGNED">Unassigned</option>
+                    </select>
                   </div>
                   <button
                     type="button"
@@ -177,12 +234,61 @@
                   </tbody>
                 </table>
               </div>
+
+              <!-- Mobile Workstation Cards -->
+              <div class="pw-mobile-cards" id="stageOrdersMobileList"></div>
+
+              <!-- Unified Pagination -->
+              <div class="pw-pagination-bar" id="wsPaginationBar"></div>
             </div>
           </div>
           <!-- /content-inner -->
         </main>
       </div>
       <!-- /main-wrapper -->
+
+      <!-- Mobile Bottom Navigation Bar -->
+      <nav class="mobile-bottom-nav" id="wsBottomNav" aria-label="Production Workflow Mobile Navigation">
+        <a class="mobile-bnav-item" data-bnav="dashboard" href="../operations-desk/operations-desk.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+          <span class="mobile-bnav-label">Dashboard</span>
+        </a>
+        <a class="mobile-bnav-item active" data-bnav="production" href="../production-desk/production-desk.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"></path>
+            <path d="M7 15l4-4 4 3 5-6"></path>
+          </svg>
+          <span class="mobile-bnav-label">Production</span>
+        </a>
+        <a class="mobile-bnav-item" data-bnav="orders" href="../order/order.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+          <span class="mobile-bnav-label">Orders</span>
+        </a>
+        <a class="mobile-bnav-item" data-bnav="deliveries" href="../delivery/delivery.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1" y="3" width="15" height="13"></rect>
+            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+          </svg>
+          <span class="mobile-bnav-label">Deliveries</span>
+        </a>
+        <button type="button" class="mobile-bnav-item" data-bnav="more" aria-label="More navigation menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="5" cy="12" r="1.3" fill="currentColor"></circle>
+            <circle cx="12" cy="12" r="1.3" fill="currentColor"></circle>
+            <circle cx="19" cy="12" r="1.3" fill="currentColor"></circle>
+          </svg>
+          <span class="mobile-bnav-label">More</span>
+        </button>
+      </nav>
     </div>
     <!-- /#app -->
     <!-- Modal Container for Advance Stage & Employee Assignment -->
@@ -314,13 +420,7 @@
       >
         <div
           class="modal-header"
-          style="
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 18px 24px;
-            border-bottom: 1px solid var(--border-default);
-          "
+          style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;"
         >
           <div>
             <h3
@@ -365,19 +465,12 @@
         <div
           class="modal-body"
           id="wsMsrModalBody"
-          style="padding: 20px 24px; max-height: 70vh; overflow-y: auto"
+          style="max-height: 70dvh; overflow-y: auto"
         >
           <!-- Loaded dynamically -->
         </div>
         <div
           class="modal-footer"
-          style="
-            display: flex;
-            justify-content: flex-end;
-            gap: 10px;
-            padding: 14px 24px;
-            border-top: 1px solid var(--border-default);
-          "
         >
           <button
             type="button"

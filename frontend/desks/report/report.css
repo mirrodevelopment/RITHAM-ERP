@@ -260,6 +260,9 @@
   font-weight: 500;
   color: var(--text-secondary);
   white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rpt-stage-emoji {
@@ -408,6 +411,7 @@
 
 .rpt-top-name {
   flex: 1;
+  min-width: 0;
   font-size: 12px;
   font-weight: 500;
   color: var(--text-secondary);
@@ -632,6 +636,7 @@
   padding: 4px 10px;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-default);
+  flex-wrap: wrap;
 }
 
 .rpt-reset-btn {
@@ -710,6 +715,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   background: rgba(255, 255, 255, 0.02);
 }
 
@@ -806,10 +813,594 @@
   .rpt-mid-row    { grid-template-columns: 1fr; }
 }
 
+@media (max-width: 768px) {
+  .rpt-card-header { flex-direction: column; align-items: stretch; gap: 10px; }
+  .rpt-search-wrap { flex: 1 1 100%; width: 100%; }
+  .rpt-search { width: 100%; font-size: 16px; }
+  .rpt-filter-item { width: 100%; flex-wrap: wrap; }
+  .rpt-filter-item .rpt-select { flex: 1; min-width: 0; font-size: 16px; }
+  .rpt-modal-header { padding: 12px 14px; }
+  .rpt-modal-body { padding: 12px; }
+}
+
 @media (max-width: 640px) {
   .rpt-stats-grid { grid-template-columns: 1fr; }
-  .rpt-stage-item { grid-template-columns: 130px 1fr 40px; }
+  .rpt-stage-item { grid-template-columns: 120px 1fr 40px; gap: 8px; }
   .rpt-filter-row { flex-direction: column; align-items: stretch; }
   .rpt-reset-btn  { margin-left: 0; }
+}
+
+/* ── Desktop Defaults & Interactive Drill-Down Helpers (.rpt-page) ─────── */
+.rpt-mobile-only,
+.rpt-mobile-filter-icon-btn,
+.rpt-mobile-tabs,
+.rpt-view-orders-toggle,
+.rpt-show-more-btn {
+  display: none;
+}
+
+.rpt-drill-row {
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background-color 0.15s ease;
+}
+
+.rpt-drill-row:hover {
+  background: var(--bg-hover, rgba(99, 102, 241, 0.06));
+}
+
+.rpt-drill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rpt-drill-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border-default, #e2e8f0);
+  background: var(--bg-surface-2, #f8fafc);
+}
+
+.rpt-drill-item-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.rpt-drill-item-no {
+  font-size: 12px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  color: var(--text-primary);
+}
+
+.rpt-drill-item-cust {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.rpt-drill-item-meta {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.rpt-drill-item-amt {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ── Reports & Analytics Mobile Layout (.rpt-page <= 768px) ──────────────── */
+@media (max-width: 768px) {
+  .rpt-page .rpt-desktop-only,
+  .rpt-page .page-header-right,
+  .rpt-page .rpt-reset-btn {
+    display: none !important;
+  }
+
+  .rpt-page .rpt-mobile-only {
+    display: inline;
+  }
+
+  .rpt-page .page-header {
+    margin-bottom: 10px;
+  }
+
+  .rpt-page .page-subtitle {
+    font-size: 11.5px;
+    line-height: 1.3;
+  }
+
+  /* Filter Toolbar & Scrollable Date Pills */
+  .rpt-page .rpt-filter-bar {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin-bottom: 10px !important;
+    gap: 7px !important;
+  }
+
+  .rpt-page .rpt-presets-group {
+    width: 100%;
+  }
+
+  .rpt-page .rpt-pills {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    gap: 6px;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .rpt-page .rpt-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rpt-page .rpt-pill {
+    flex: 0 0 auto;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--border-default, #e2e8f0);
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .rpt-page .rpt-pill.active {
+    background: #1e1b4b;
+    border-color: #1e1b4b;
+    color: #ffffff;
+    box-shadow: none;
+  }
+
+  [data-theme="dark"] .rpt-page .rpt-pill.active,
+  [data-theme="midnight"] .rpt-page .rpt-pill.active {
+    background: var(--brand-primary, #6366f1);
+    border-color: var(--brand-primary, #6366f1);
+  }
+
+  /* Row 2: Compact Filter Icon + Inline Stage/Payment/Mode Pills */
+  .rpt-page .rpt-filter-row {
+    display: flex !important;
+    flex-direction: row !important;
+    flex-wrap: nowrap !important;
+    align-items: center !important;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    border-top: none;
+    padding-top: 0;
+    padding-bottom: 2px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .rpt-page .rpt-filter-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .rpt-page .rpt-mobile-filter-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    border-radius: 8px;
+    border: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-surface, #ffffff);
+    color: var(--text-primary);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    cursor: pointer;
+  }
+
+  .rpt-page .rpt-filter-pill-box {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 3px;
+    flex: 0 0 auto !important;
+    width: auto !important;
+    height: 30px;
+    padding: 0 7px;
+    border-radius: 8px;
+    border: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-surface, #ffffff);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .rpt-page .rpt-filter-pill-box label {
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--text-muted);
+    margin: 0;
+  }
+
+  .rpt-page .rpt-filter-pill-box .rpt-select {
+    border: none !important;
+    background: transparent !important;
+    padding: 0 2px !important;
+    font-size: 11px !important;
+    font-weight: 700;
+    color: var(--text-primary);
+    height: 26px;
+    min-width: 0;
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+
+  .rpt-page .rpt-date-range-box {
+    flex: 0 0 100%;
+    padding: 6px 8px;
+  }
+
+  /* 2-Column Tinted KPI Cards */
+  .rpt-page .rpt-stats-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .rpt-page .rpt-stat-card {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    column-gap: 9px;
+    row-gap: 1px;
+    padding: 10px 10px 9px;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .rpt-page .rpt-stat-card::before {
+    display: none;
+  }
+
+  .rpt-page .rpt-stat-top {
+    display: contents;
+  }
+
+  .rpt-page .rpt-stat-icon {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    align-self: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+  }
+
+  .rpt-page .rpt-stat-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .rpt-page .rpt-stat-label {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rpt-page .rpt-stat-value {
+    grid-column: 2;
+    grid-row: 2;
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.15;
+  }
+
+  .rpt-page .rpt-stat-sub {
+    grid-column: 2;
+    grid-row: 3;
+    font-size: 9.5px;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rpt-page .rpt-stat-indigo {
+    background: rgba(99, 102, 241, 0.06);
+    border-color: rgba(99, 102, 241, 0.24);
+  }
+
+  .rpt-page .rpt-stat-green {
+    background: rgba(16, 185, 129, 0.06);
+    border-color: rgba(16, 185, 129, 0.24);
+  }
+
+  .rpt-page .rpt-stat-amber {
+    background: rgba(245, 158, 11, 0.06);
+    border-color: rgba(245, 158, 11, 0.28);
+  }
+
+  .rpt-page .rpt-stat-teal {
+    background: rgba(20, 184, 166, 0.06);
+    border-color: rgba(20, 184, 166, 0.24);
+  }
+
+  [data-theme="dark"] .rpt-page .rpt-stat-indigo,
+  [data-theme="midnight"] .rpt-page .rpt-stat-indigo {
+    background: rgba(99, 102, 241, 0.12);
+    border-color: rgba(129, 140, 248, 0.3);
+  }
+
+  [data-theme="dark"] .rpt-page .rpt-stat-green,
+  [data-theme="midnight"] .rpt-page .rpt-stat-green {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(52, 211, 153, 0.3);
+  }
+
+  [data-theme="dark"] .rpt-page .rpt-stat-amber,
+  [data-theme="midnight"] .rpt-page .rpt-stat-amber {
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(251, 191, 36, 0.3);
+  }
+
+  [data-theme="dark"] .rpt-page .rpt-stat-teal,
+  [data-theme="midnight"] .rpt-page .rpt-stat-teal {
+    background: rgba(20, 184, 166, 0.12);
+    border-color: rgba(45, 212, 191, 0.3);
+  }
+
+  /* Side-by-Side 2-Column Compact Charts */
+  .rpt-page .rpt-charts-row {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .rpt-page .rpt-charts-row .rpt-card {
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .rpt-page .rpt-charts-row .rpt-card-header {
+    padding: 8px 9px 6px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+  }
+
+  .rpt-page .rpt-charts-row .rpt-card-title {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .rpt-page .rpt-charts-row .rpt-card-sub {
+    font-size: 9px;
+    line-height: 1.2;
+  }
+
+  .rpt-page .rpt-charts-row .rpt-chart-select {
+    padding: 2px 5px;
+    font-size: 9.5px;
+    border-radius: 6px;
+  }
+
+  .rpt-page .rpt-charts-row .rpt-icon-btn {
+    display: none;
+  }
+
+  .rpt-page .rpt-charts-row .rpt-chart-container {
+    height: 145px;
+    padding: 4px 6px 6px;
+  }
+
+  /* 4-Tab Breakdown Pill Switcher */
+  .rpt-page .rpt-mobile-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    margin-bottom: 10px;
+  }
+
+  .rpt-page .rpt-mobile-tab {
+    height: 30px;
+    padding: 0 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-surface, #ffffff);
+    color: var(--text-secondary);
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  }
+
+  .rpt-page .rpt-mobile-tab.active {
+    background: #4f46e5;
+    border-color: #4f46e5;
+    color: #ffffff;
+    font-weight: 700;
+  }
+
+  /* Tab-Controlled Sections */
+  .rpt-page .rpt-tab-row {
+    display: contents;
+  }
+
+  .rpt-page .rpt-tab-panel {
+    display: none;
+    margin-bottom: 10px;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .rpt-page .rpt-tab-panel.is-tab-active {
+    display: block;
+  }
+
+  .rpt-page .rpt-tab-panel .rpt-card-header {
+    padding: 10px 12px 8px;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: none;
+  }
+
+  .rpt-page .rpt-tab-panel .rpt-card-title {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+
+  .rpt-page .rpt-tab-panel .rpt-card-sub {
+    font-size: 10px;
+    margin-top: 0;
+    text-align: right;
+  }
+
+  /* Single-Row Compact Order Status & Stage Pipeline Bars */
+  .rpt-page .rpt-status-list,
+  .rpt-page .rpt-stage-pipeline {
+    padding: 2px 12px 10px;
+    gap: 8px;
+  }
+
+  .rpt-page .rpt-status-item {
+    display: grid;
+    grid-template-columns: minmax(0, 118px) minmax(0, 1fr) 26px;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px;
+  }
+
+  .rpt-page .rpt-status-row {
+    display: contents;
+  }
+
+  .rpt-page .rpt-status-name {
+    grid-column: 1;
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rpt-page .rpt-status-bar-track {
+    grid-column: 2;
+    height: 6px;
+  }
+
+  .rpt-page .rpt-status-count {
+    grid-column: 3;
+    text-align: right;
+    font-size: 11.5px;
+  }
+
+  .rpt-page .rpt-stage-item {
+    display: grid;
+    grid-template-columns: minmax(0, 118px) minmax(0, 1fr) 26px;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px;
+  }
+
+  .rpt-page .rpt-stage-label {
+    font-size: 11px;
+  }
+
+  .rpt-page .rpt-stage-track {
+    height: 6px;
+  }
+
+  .rpt-page .rpt-stage-count {
+    font-size: 11.5px;
+  }
+
+  /* Collapse items > 5 until expanded */
+  .rpt-page .rpt-collapsible:not(.is-expanded) > .rpt-collapsible-item:nth-of-type(n+6) {
+    display: none;
+  }
+
+  .rpt-page .rpt-show-more-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 2px;
+    padding: 2px 4px;
+    border: none;
+    background: transparent;
+    color: #4f46e5;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    align-self: flex-start;
+  }
+
+  [data-theme="dark"] .rpt-page .rpt-show-more-btn,
+  [data-theme="midnight"] .rpt-page .rpt-show-more-btn {
+    color: #a5b4fc;
+  }
+
+  /* View Order Details Report Toggle Bar & Hidden Orders Card */
+  .rpt-page .rpt-view-orders-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    border-radius: 11px;
+    border: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-surface, #ffffff);
+    color: var(--text-primary);
+    font-size: 12.5px;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    cursor: pointer;
+    margin-bottom: 12px;
+  }
+
+  .rpt-page .rpt-view-orders-toggle svg:last-child {
+    color: #4f46e5;
+  }
+
+  .rpt-page .rpt-view-orders-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .rpt-page .rpt-view-orders-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: rgba(99, 102, 241, 0.12);
+    color: #4f46e5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .rpt-page .rpt-recent-orders-card {
+    display: none;
+  }
+
+  .rpt-page .rpt-recent-orders-card.is-mobile-open {
+    display: block;
+    margin-bottom: 16px;
+  }
 }
 

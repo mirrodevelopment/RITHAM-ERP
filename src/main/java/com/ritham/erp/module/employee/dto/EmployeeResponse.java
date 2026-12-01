@@ -27,6 +27,9 @@ public class EmployeeResponse {
     private Integer advance;
     private LocalDate joiningDate;
     private Boolean isActive;
+    private String displayLabel;
+    private Boolean isQuickLogin;
+    private Boolean hasSavedPassword;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

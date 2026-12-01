@@ -3,6 +3,8 @@ package com.ritham.erp.module.backup.controller;
 import com.ritham.erp.common.response.ApiResponse;
 import com.ritham.erp.module.backup.dto.*;
 import com.ritham.erp.module.backup.service.BackupService;
+import com.ritham.erp.security.ClientIpResolver;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
@@ -47,6 +49,19 @@ public class BackupController {
                 request.getFolderName()
         );
         return ResponseEntity.ok(ApiResponse.success("Created folder: " + created.getPath(), created));
+    }
+
+    @PostMapping("/directories/native-picker")
+    public ResponseEntity<ApiResponse<NativeFolderPickerResponse>> openNativeFolderPicker(
+            @RequestParam(required = false) String initialPath,
+            HttpServletRequest httpRequest
+    ) {
+        String clientIp = ClientIpResolver.extractClientIp(httpRequest);
+        boolean isLoopback = "127.0.0.1".equals(clientIp)
+                || "::1".equals(clientIp)
+                || "0:0:0:0:0:0:0:1".equals(clientIp);
+        NativeFolderPickerResponse result = backupService.pickNativeSystemFolder(initialPath, isLoopback);
+        return ResponseEntity.ok(ApiResponse.success(result.getMessage(), result));
     }
 
     @PostMapping("/location")

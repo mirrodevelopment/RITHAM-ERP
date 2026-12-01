@@ -15,27 +15,44 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // State
   let currentPage = 0;
+  let pageSize = 10;
   let totalPages = 0;
+  let filteredEmployees = [];
   let allRoles = [];
   let allDepartments = [];
   let currentSearch = '';
   let isEditing = false;
 
-  const isAdmin = Auth.hasRole(ROLES.ADMIN);
+  let hasLoadedBaseKpis = false;
 
-  // Hide Add button if not Admin
-  if (!isAdmin) {
-    Utils.hideEl('#addEmployeeBtn');
-  }
+  const isAdmin = Auth.hasRole(ROLES.ADMIN);
 
   // DOM Elements
   const tbody = document.getElementById('employeeTableBody');
+  Utils.bindAdminPasswordVaultHandlers(tbody);
+  const mobileCardsEl = document.getElementById('employeeMobileCards');
+  const mobileCountLine = document.getElementById('empMobileCountLine');
+  const empKpiTotal = document.getElementById('empKpiTotal');
+  const empKpiActive = document.getElementById('empKpiActive');
+  const empKpiInactive = document.getElementById('empKpiInactive');
   const searchInput = document.getElementById('searchInput');
   const stageFilter = document.getElementById('stageFilter');
   const deptFilter = document.getElementById('deptFilter');
   const statusFilter = document.getElementById('statusFilter');
   const refreshBtn = document.getElementById('refreshBtn');
   const addEmployeeBtn = document.getElementById('addEmployeeBtn');
+  const exportEmployeesExcelBtn = document.getElementById('exportEmployeesExcelBtn');
+  const mobileExportEmployeesBtn = document.getElementById('mobileExportEmployeesBtn');
+  const mobileAddEmployeeBtn = document.getElementById('mobileAddEmployeeBtn');
+
+  // Hide Add buttons if not Admin; show Old Password column strictly for System Administrator
+  const empPasswordColHeader = document.getElementById('empPasswordColHeader');
+  if (!isAdmin) {
+    Utils.hideEl('#addEmployeeBtn');
+    Utils.hideEl('#mobileAddEmployeeBtn');
+  } else if (empPasswordColHeader) {
+    empPasswordColHeader.style.display = '';
+  }
 
   const modalBackdrop = document.getElementById('employeeModalBackdrop');
   const modalCloseBtn = document.getElementById('modalCloseBtn');
@@ -135,6 +152,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (addEmployeeBtn) {
     addEmployeeBtn.addEventListener('click', openCreateModal);
   }
+  if (mobileAddEmployeeBtn) {
+    mobileAddEmployeeBtn.addEventListener('click', openCreateModal);
+  }
+  if (mobileExportEmployeesBtn) {
+    mobileExportEmployeesBtn.addEventListener('click', () => exportEmployeesExcelBtn?.click());
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.emp-mcard-menu-wrap')) {
+      document.querySelectorAll('.emp-mcard-menu').forEach(m => m.classList.add('hidden'));
+    }
+  });
   modalCloseBtn.addEventListener('click', closeModal);
   modalCancelBtn.addEventListener('click', closeModal);
 
@@ -202,20 +230,23 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   async function loadEmployees() {
+    const colSpan = isAdmin ? 7 : 6;
     tbody.innerHTML = `
       <tr>
-        <td colspan="6" style="padding:48px; text-align:center;">
+        <td colspan="${colSpan}" style="padding:48px; text-align:center;">
           <div class="spinner" style="margin:0 auto; width:28px; height:28px; border:2px solid rgba(255,255,255,0.1); border-top-color:#888; border-radius:50%; animation:spin 0.7s linear infinite;"></div>
         </td>
       </tr>
     `;
+    if (mobileCardsEl) {
+      mobileCardsEl.innerHTML = '<div class="emp-mobile-state-card">Loading employees...</div>';
+    }
 
     try {
-      const url = `${API.EMPLOYEES}?page=${currentPage}&size=100&search=${encodeURIComponent(currentSearch)}`;
+      const url = `${API.EMPLOYEES}?page=0&size=500&search=${encodeURIComponent(currentSearch)}`;
       const data = await Api.get(url);
 
       const items = data.content || [];
-      totalPages = data.totalPages || 0;
 
       // Client-side filtering for dropdown filters
       const selectedStage = stageFilter?.value || '';
@@ -224,7 +255,14 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       // Filter out system login accounts from Employee Directory page
       const SYSTEM_ACCOUNTS = ['EMP-001', 'EMP-002', 'EMP-003', 'EMP-004', '9000000001', '9000000002', '9000000003', '9000000004'];
-      let filteredItems = items.filter(e => !SYSTEM_ACCOUNTS.includes(e.employeeCode) && !SYSTEM_ACCOUNTS.includes(e.mobileNumber));
+      const directoryItems = items.filter(e => !SYSTEM_ACCOUNTS.includes(e.employeeCode) && !SYSTEM_ACCOUNTS.includes(e.mobileNumber));
+
+      if (!currentSearch || !hasLoadedBaseKpis) {
+        updateEmployeeKpis(directoryItems);
+        if (!currentSearch) hasLoadedBaseKpis = true;
+      }
+
+      let filteredItems = directoryItems;
 
       if (selectedStage) {
         filteredItems = filteredItems.filter(e => (e.stage || '').toUpperCase() === selectedStage.toUpperCase());
@@ -236,15 +274,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         filteredItems = filteredItems.filter(e => String(e.isActive) === selectedStatus);
       }
 
-      renderTable(filteredItems);
-      // Use filteredItems.length when client-side filters are active to show the correct visible count
-      const hasActiveFilters = selectedDept || selectedStatus || selectedStage;
-      renderPagination(hasActiveFilters ? filteredItems.length : (data.totalElements || filteredItems.length));
+      filteredEmployees = filteredItems;
+      renderEmployeePage();
 
     } catch (err) {
+      filteredEmployees = [];
+      renderPagination(0);
+      if (mobileCountLine) {
+        mobileCountLine.innerHTML = '<strong>0</strong> Employees Found';
+      }
+      if (mobileCardsEl) {
+        mobileCardsEl.innerHTML = `<div class="emp-mobile-state-card">Error loading employees: ${escapeHtml(err.message || 'Please try again later')}</div>`;
+      }
       tbody.innerHTML = `
         <tr>
-          <td colspan="6">
+          <td colspan="${colSpan}">
             <div class="empty-state">
               <div class="empty-state-title">Error loading employees</div>
               <div class="empty-state-desc">${err.message || 'Please try again later'}</div>
@@ -255,11 +299,160 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  function escapeHtml(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function updateEmployeeKpis(list) {
+    const items = Array.isArray(list) ? list : [];
+    const total = items.length;
+    const active = items.filter(e => e.isActive !== false).length;
+    const inactive = items.filter(e => e.isActive === false).length;
+    if (empKpiTotal) empKpiTotal.textContent = String(total);
+    if (empKpiActive) empKpiActive.textContent = String(active);
+    if (empKpiInactive) empKpiInactive.textContent = String(inactive);
+  }
+
+  function buildMobileStagePill(stageKey) {
+    if (!stageKey) {
+      return '<span class="emp-mcard-stage-pill" style="background:var(--bg-surface-2, #f1f5f9); color:var(--text-muted, #64748b); border:1px solid var(--border-default, #e2e8f0);">General</span>';
+    }
+    const stg = (typeof StageRegistry !== 'undefined') ? StageRegistry.getByKey(stageKey) : null;
+    const title = stg ? stg.title : String(stageKey);
+    const color = stg?.color || '#10b981';
+    const bg = stg?.bgColor || 'rgba(16, 185, 129, 0.14)';
+    const letter = stg?.icon || (title ? title.charAt(0).toUpperCase() : '');
+    const letterHtml = letter
+      ? `<span class="emp-mcard-stage-initial" style="background:${color}22; color:${color}; border:1px solid ${color}45;">${escapeHtml(letter)}</span>`
+      : '';
+    return `
+      <span class="emp-mcard-stage-pill" style="background:${bg}; color:${color}; border:1px solid ${color}38;">
+        <span class="emp-mcard-stage-dot" style="background:${color};"></span>
+        ${letterHtml}
+        <span>${escapeHtml(title)}</span>
+      </span>
+    `;
+  }
+
+  function renderMobileCards(employees, totalCount) {
+    if (mobileCountLine) {
+      const label = totalCount === 1 ? 'Employee Found' : 'Employees Found';
+      mobileCountLine.innerHTML = `<strong>${totalCount}</strong> ${label}`;
+    }
+    if (!mobileCardsEl) return;
+
+    if (!employees || employees.length === 0) {
+      mobileCardsEl.innerHTML = '<div class="emp-mobile-state-card">No employees match the current filters.</div>';
+      return;
+    }
+
+    const avatarThemes = ['emp-avatar--indigo', 'emp-avatar--blue', 'emp-avatar--emerald', 'emp-avatar--amber'];
+    mobileCardsEl.innerHTML = employees.map((emp, idx) => {
+      const active = emp.isActive !== false;
+      const code = emp.employeeCode || `EMP-${emp.id}`;
+      const name = emp.fullName || 'Unnamed';
+      const mobile = emp.mobileNumber || '—';
+      const dept = emp.department || 'General';
+      const initials = typeof Utils?.initials === 'function' ? Utils.initials(name) : name.slice(0, 2).toUpperCase();
+      const avatarClass = avatarThemes[idx % avatarThemes.length];
+      const toggleLabel = active ? 'Deactivate' : 'Activate';
+
+      return `
+        <div class="emp-mobile-card">
+          <div class="emp-mcard-avatar ${avatarClass}">${escapeHtml(initials)}</div>
+          <div class="emp-mcard-body">
+            <div class="emp-mcard-top">
+              <span class="emp-code-badge">${escapeHtml(code)}</span>
+              <div class="emp-mcard-menu-wrap">
+                <button type="button" class="emp-mcard-dots-btn" aria-label="More actions for ${escapeHtml(name)}" onclick="toggleEmpCardMenu(this, event)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="12" cy="5" r="2"></circle>
+                    <circle cx="12" cy="12" r="2"></circle>
+                    <circle cx="12" cy="19" r="2"></circle>
+                  </svg>
+                </button>
+                <div class="emp-mcard-menu hidden">
+                  <button type="button" class="emp-mcard-menu-item" onclick="handleView(${emp.id})">View Details</button>
+                  ${isAdmin ? `
+                    <button type="button" class="emp-mcard-menu-item" onclick="handleEdit(${emp.id})">Edit Employee</button>
+                    <button type="button" class="emp-mcard-menu-item" onclick="handleToggleStatus(${emp.id}, ${active})">${toggleLabel}</button>
+                  ` : ''}
+                </div>
+              </div>
+            </div>
+
+            <div class="emp-mcard-name-row">
+              <span class="emp-mcard-name">${escapeHtml(name)}</span>
+              <span class="emp-mcard-mobile">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                </svg>
+                <span>${escapeHtml(mobile)}</span>
+              </span>
+            </div>
+
+            <div class="emp-mcard-bottom">
+              <div class="emp-mcard-meta">
+                <span class="emp-mcard-dept">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 21h18"></path>
+                    <path d="M5 21V7l8-4v18"></path>
+                    <path d="M19 21V11l-6-4"></path>
+                  </svg>
+                  <span>${escapeHtml(dept)}</span>
+                </span>
+                <span class="emp-mcard-sep" aria-hidden="true">|</span>
+                ${buildMobileStagePill(emp.stage)}
+              </div>
+
+              <div class="emp-mcard-actions">
+                <button type="button" class="emp-mcard-btn" onclick="handleView(${emp.id})">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <span>View</span>
+                </button>
+                ${isAdmin ? `
+                  <button type="button" class="emp-mcard-btn" onclick="handleEdit(${emp.id})">
+                    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 20h9"></path>
+                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                    </svg>
+                    <span>Edit</span>
+                  </button>
+                  <button type="button" class="emp-mcard-btn ${active ? 'emp-mcard-btn--danger' : 'emp-mcard-btn--success'}" onclick="handleToggleStatus(${emp.id}, ${active})">
+                    ${toggleLabel}
+                  </button>
+                ` : ''}
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.toggleEmpCardMenu = (btn, event) => {
+    event?.stopPropagation();
+    const wrap = btn?.closest('.emp-mcard-menu-wrap');
+    const menu = wrap?.querySelector('.emp-mcard-menu');
+    const wasHidden = menu ? menu.classList.contains('hidden') : true;
+    document.querySelectorAll('.emp-mcard-menu').forEach(m => m.classList.add('hidden'));
+    if (menu && wasHidden) menu.classList.remove('hidden');
+  };
+
   function renderTable(employees) {
+    const colSpan = isAdmin ? 7 : 6;
     if (!employees || employees.length === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="6">
+          <td colspan="${colSpan}">
             <div class="empty-state">
               <div class="empty-state-title">No employees found</div>
               <div class="empty-state-desc">Try clearing filters or adding a new employee.</div>
@@ -282,6 +475,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <td>${emp.mobileNumber}</td>
           <td>${stageBadge}</td>
           <td>${emp.department || '—'}</td>
+          ${isAdmin ? `<td>${Utils.renderAdminPasswordCellHtml(emp)}</td>` : ''}
           <td style="text-align:right;">
             <div class="table-actions" style="justify-content: flex-end;">
               <button class="btn btn-ghost btn-sm" onclick="handleView(${emp.id})" title="View Employee Details">View</button>
@@ -298,42 +492,46 @@ document.addEventListener('DOMContentLoaded', async () => {
     }).join('');
   }
 
+  function renderEmployeePage() {
+    const total = filteredEmployees.length;
+    totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (currentPage >= totalPages) currentPage = Math.max(0, totalPages - 1);
+    if (currentPage < 0) currentPage = 0;
+    const start = currentPage * pageSize;
+    const pageRows = filteredEmployees.slice(start, start + pageSize);
+    renderTable(pageRows);
+    renderMobileCards(pageRows, total);
+    renderPagination(total);
+  }
+
   function renderPagination(totalElements) {
-    const info = document.getElementById('paginationInfo');
-    const controls = document.getElementById('paginationControls');
-
-    if (info) {
-      info.textContent = `Total ${totalElements} employee${totalElements === 1 ? '' : 's'}`;
+    const wrapper = document.getElementById('paginationWrapper');
+    if (wrapper && typeof Utils.renderPagination === 'function') {
+      wrapper.style.padding = '0';
+      wrapper.style.borderTop = 'none';
+      Utils.renderPagination(wrapper, {
+        currentPage: currentPage + 1,
+        totalPages,
+        totalItems: totalElements,
+        pageSize,
+        itemLabel: 'employees',
+        pageSizeOptions: [10, 15, 25, 50, 100],
+        toggleDisplay: true,
+        onPageChange: (nextPage) => window.changePage(nextPage - 1),
+        onPageSizeChange: (nextSize) => {
+          pageSize = nextSize;
+          currentPage = 0;
+          renderEmployeePage();
+        },
+        scrollTarget: '#content',
+      });
     }
-
-    if (!controls) return;
-
-    if (totalPages <= 1) {
-      controls.innerHTML = '';
-      return;
-    }
-
-    let buttonsHtml = `
-      <button class="pagination-btn" ${currentPage === 0 ? 'disabled' : ''} onclick="changePage(${currentPage - 1})">&laquo;</button>
-    `;
-
-    for (let i = 0; i < totalPages; i++) {
-      buttonsHtml += `
-        <button class="pagination-btn ${i === currentPage ? 'active' : ''}" onclick="changePage(${i})">${i + 1}</button>
-      `;
-    }
-
-    buttonsHtml += `
-      <button class="pagination-btn" ${currentPage === totalPages - 1 ? 'disabled' : ''} onclick="changePage(${currentPage + 1})">&raquo;</button>
-    `;
-
-    controls.innerHTML = buttonsHtml;
   }
 
   window.changePage = (page) => {
     if (page < 0 || page >= totalPages) return;
     currentPage = page;
-    loadEmployees();
+    renderEmployeePage();
   };
 
   // ── Modal Actions ─────────────────────────────────────────────────────────
@@ -408,6 +606,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 
       const emailEl = document.getElementById('viewEmail');
       if (emailEl) emailEl.textContent = emp.email || '—';
+
+      const viewOldPwGroup = document.getElementById('viewOldPasswordGroup');
+      const viewOldPwValue = document.getElementById('viewOldPasswordValue');
+      if (viewOldPwGroup && viewOldPwValue) {
+        if (isAdmin) {
+          viewOldPwGroup.style.display = '';
+          viewOldPwValue.innerHTML = Utils.renderAdminPasswordCellHtml(emp);
+          Utils.bindAdminPasswordVaultHandlers(viewOldPwValue);
+        } else {
+          viewOldPwGroup.style.display = 'none';
+          viewOldPwValue.innerHTML = '';
+        }
+      }
 
       const advanceEl = document.getElementById('viewAdvance');
       if (advanceEl) advanceEl.textContent = `₹${Number(emp.advance || 0).toLocaleString('en-IN')}`;

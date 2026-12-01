@@ -73,8 +73,8 @@ class OrderLifecycleAndAnalyticsRegressionTest {
     }
 
     @Test
-    @DisplayName("updateStatus populates receiverName for COMPLETED deliveries and blocks discount below paidAmount")
-    void completedReceiverAndDiscountOverpaymentGuards() {
+    @DisplayName("updateStatus populates receiverName for COMPLETED deliveries and blocks payment exceeding remaining balance")
+    void completedReceiverAndOverpaymentGuards() {
         CustomerOrder order = CustomerOrder.builder()
                 .id(10L)
                 .orderNumber("ORD-1010")
@@ -87,19 +87,20 @@ class OrderLifecycleAndAnalyticsRegressionTest {
 
         when(orderRepository.findById(10L)).thenReturn(Optional.of(order));
 
-        // Discount 400 makes net total 600 < already paid 700
-        AppException discountEx = assertThrows(AppException.class, () ->
-                orderService.updateStatus(10L, "COMPLETED", null, null, null, null, null, new BigDecimal("400")));
-        assertEquals(ErrorCode.VALIDATION_FAILED, discountEx.getErrorCode());
+        // Payment 400 exceeds remaining balance 300
+        AppException payEx = assertThrows(AppException.class, () ->
+                orderService.updateStatus(10L, "COMPLETED", new BigDecimal("400"), "CASH", null, null, null));
+        assertEquals(ErrorCode.VALIDATION_FAILED, payEx.getErrorCode());
 
-        // Reset status for valid completion without explicit receiverName
+        // Valid completion without explicit receiverName populates customerName
         order.setStatus(OrderService.STATUS_READY_TO_DELIVERY);
         when(customerRepository.findByCustomerMobile("9876543210"))
                 .thenReturn(Optional.of(Customer.builder().customerMobile("9876543210").customerName("Meera").build()));
         when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(orderMapper.toResponse(any(CustomerOrder.class), anyString())).thenReturn(OrderResponse.builder().id(10L).build());
+        when(orderMapper.toResponse(any(CustomerOrder.class), anyString(), isNull(), anyList()))
+                .thenReturn(OrderResponse.builder().id(10L).build());
 
-        orderService.updateStatus(10L, "COMPLETED", null, null, null, null, null, null);
+        orderService.updateStatus(10L, "COMPLETED", null, null, null, null, null);
         assertEquals("Meera", order.getReceiverName());
     }
 
@@ -182,5 +183,37 @@ class OrderLifecycleAndAnalyticsRegressionTest {
                 PaginationUtils.safePageRequest(0, 20, "nonExistentColumn", "desc",
                         PaginationUtils.ORDER_SORT_FIELDS, "createdAt"));
         assertEquals(ErrorCode.VALIDATION_FAILED, badSort.getErrorCode());
+    }
+
+    @Test
+    @DisplayName("createOrder falls back to first active branch when BranchContext is global and branch 1 is absent")
+    void createOrderFallsBackToFirstActiveBranch() {
+        BranchContext.setBranchId(null); // Global System Admin on ALL branches
+        Branch singleActiveBranch = Branch.builder().id(5L).branchCode("BR5").name("Only Branch").isActive(true).build();
+
+        CreateOrderRequest req = new CreateOrderRequest();
+        req.setCustomerMobile("9876543210");
+        req.setTotalAmount(new BigDecimal("1000"));
+        req.setAdvanceAmount(BigDecimal.ZERO);
+        req.setDiscountAmount(BigDecimal.ZERO);
+        req.setDeliveryDate(LocalDateTime.now().plusDays(5));
+
+        when(customerRepository.findByCustomerMobile("9876543210"))
+                .thenReturn(Optional.of(Customer.builder().customerMobile("9876543210").customerName("Asha").totalOrders(0).build()));
+        when(branchRepository.findById(OrderService.DEFAULT_BRANCH_ID)).thenReturn(Optional.empty());
+        when(branchRepository.findByIsActiveTrueOrderByCreatedAtAsc()).thenReturn(List.of(singleActiveBranch));
+        when(orderRepository.getNextOrderSequenceValue()).thenReturn(1L);
+        when(orderRepository.existsByOrderNumber(anyString())).thenReturn(false);
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> {
+            CustomerOrder o = inv.getArgument(0);
+            assertNotNull(o.getBranch());
+            assertEquals(5L, o.getBranch().getId());
+            return o;
+        });
+        when(orderMapper.toResponse(any(CustomerOrder.class), anyString(), anyMap()))
+                .thenReturn(OrderResponse.builder().branchId(5L).build());
+
+        OrderResponse res = orderService.createOrder(req);
+        assertEquals(5L, res.getBranchId());
     }
 }

@@ -88,6 +88,9 @@ app:
       - "${CORS_ORIGIN_2:https://www.mirro.in}"
       - "${CORS_ORIGIN_3:http://localhost:8080}"
 
+  quick-login:
+    enabled: false
+
   # Historical Data Migration & OCR
   migration:
     upload-dir: ${MIGRATION_UPLOAD_DIR:D:/ritham-erp-uploads/migration}

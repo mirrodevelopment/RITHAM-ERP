@@ -181,12 +181,16 @@
 .batch-select-group {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .batch-select-dropdown {
-  min-width: 260px;
-  max-width: 380px;
+  min-width: min(260px, 100%);
+  max-width: min(380px, 100%);
+  flex: 1 1 240px;
   font-weight: 500;
   font-size: 13px;
   background: var(--bg-surface-2, #f8fafc);
@@ -324,11 +328,18 @@
   gap: 12px;
 }
 
+.migration-search-bar {
+  width: 260px;
+  max-width: 100%;
+}
+
 .status-filter-pills {
   display: flex;
   align-items: center;
   gap: 6px;
   overflow-x: auto;
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
   padding-bottom: 2px;
 }
 
@@ -867,7 +878,7 @@
 .review-modal-card {
   width: 96vw;
   max-width: 1520px;
-  height: 92vh;
+  height: 92dvh;
   max-height: 980px;
   background: var(--bg-surface, #ffffff);
   border: 1px solid var(--border-default, #e2e8f0);
@@ -885,7 +896,8 @@
   border-bottom: 1px solid var(--border-default, #e2e8f0);
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 10px 14px;
   flex-shrink: 0;
 }
 
@@ -926,9 +938,11 @@
 
 .rmh-doc-info {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   overflow: hidden;
 }
 
@@ -939,7 +953,7 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 320px;
+  max-width: min(320px, 100%);
 }
 
 .rmh-conf-pill {
@@ -958,6 +972,7 @@
 .rmh-page-nav {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   margin-left: auto;
 }
@@ -1013,6 +1028,7 @@
 .page-pills-list {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -1053,9 +1069,34 @@
 }
 
 @media (max-width: 1024px) {
+  .review-modal-card {
+    width: 98vw;
+    height: 95dvh;
+    max-height: none;
+  }
+
   .review-modal-body {
-    grid-template-columns: 1fr;
-    grid-template-rows: 40% 60%;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .review-split-left {
+    border-right: none;
+    border-bottom: 1px solid var(--border-default, #e2e8f0);
+    min-height: 240px;
+    max-height: 42dvh;
+    flex-shrink: 0;
+  }
+
+  .review-split-right {
+    overflow: visible;
+    flex: 1 0 auto;
+  }
+
+  .review-form-body {
+    overflow-y: visible;
   }
 }
 
@@ -1774,7 +1815,8 @@
   padding: 12px 14px;
   margin: 0;
   max-height: 200px;
-  overflow-y: auto;
+  max-width: 100%;
+  overflow: auto;
   white-space: pre;
   scrollbar-width: thin;
   scrollbar-color: #86efac transparent;
@@ -1897,11 +1939,9 @@
 
 /* ── Pagination Bar ───────────────────────────────────────────────────────── */
 .pagination-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 20px;
-  border-top: 1px solid var(--border-default, #27272a);
+  width: 100%;
+  padding: 0;
+  border-top: none;
 }
 
 .pagination-info {
@@ -1912,6 +1952,7 @@
 .pagination-controls {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
@@ -1940,4 +1981,403 @@
   background: var(--color-primary, #6366f1);
   border-color: var(--color-primary, #6366f1);
   color: #fff;
+}
+
+/* ── Live Camera Scanner Modal ───────────────────────────────────────────── */
+.camera-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1150;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.camera-modal-card {
+  width: min(860px, 96vw);
+  max-height: calc(100dvh - 24px);
+  background: var(--bg-surface, #111111);
+  border: 1px solid var(--border-default, #27272a);
+  border-radius: 14px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.camera-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-default, #27272a);
+  background: var(--bg-surface-1, #161616);
+}
+
+.camera-modal-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary, #f4f4f5);
+}
+
+.camera-title-icon {
+  color: #6366f1;
+  font-size: 18px;
+}
+
+.camera-res-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(99, 102, 241, 0.14);
+  color: #818cf8;
+  border: 1px solid rgba(99, 102, 241, 0.3);
+}
+
+.camera-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.camera-device-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border-default, #27272a);
+  background: var(--bg-surface-2, #1c1c1e);
+  color: var(--text-secondary, #a1a1aa);
+  max-width: 100%;
+}
+
+.camera-device-select {
+  background: transparent;
+  border: none;
+  color: var(--text-primary, #f4f4f5);
+  font-size: 12.5px;
+  max-width: 210px;
+  outline: none;
+}
+
+.camera-viewfinder-container {
+  position: relative;
+  flex: 1;
+  min-height: 260px;
+  max-height: 62dvh;
+  background: #050507;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.camera-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.camera-frame-guide {
+  position: absolute;
+  inset: 8%;
+  pointer-events: none;
+  border: 1px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 12px;
+}
+
+.corner-guide {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: #6366f1;
+  border-style: solid;
+  border-width: 0;
+}
+
+.corner-tl { top: -2px; left: -2px; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 8px; }
+.corner-tr { top: -2px; right: -2px; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 8px; }
+.corner-bl { bottom: -2px; left: -2px; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 8px; }
+.corner-br { bottom: -2px; right: -2px; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 8px; }
+
+.guide-crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 50%;
+}
+
+.guide-instruction {
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #f4f4f5;
+  background: rgba(0, 0, 0, 0.55);
+  padding: 4px 10px;
+  border-radius: 999px;
+  text-align: center;
+}
+
+.camera-shutter-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+}
+
+.camera-queue-hud {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 24px);
+  background: rgba(9, 9, 11, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 5px 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #e4e4e7;
+}
+
+.hud-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.hud-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.pulse-yellow { background: #eab308; }
+.pulse-blue { background: #3b82f6; }
+.pulse-green { background: #22c55e; }
+
+.camera-processing-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(9, 9, 11, 0.78);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  z-index: 4;
+}
+
+.camera-spinner {
+  width: 32px;
+  height: 32px;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #6366f1;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.camera-processing-msg {
+  font-size: 13px;
+  font-weight: 500;
+  color: #f4f4f5;
+}
+
+.camera-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border-default, #27272a);
+  background: var(--bg-surface-1, #161616);
+}
+
+.camera-footer-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.camera-tip-text {
+  font-size: 11.5px;
+  color: var(--text-muted, #a1a1aa);
+}
+
+.camera-footer-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* ── Migration Desk Mobile & Tablet Adjustments ──────────────────────────── */
+@media (max-width: 768px) {
+  .batch-select-group {
+    width: 100%;
+  }
+
+  .batch-bar-actions {
+    width: 100%;
+  }
+
+  .migration-controls-right {
+    width: 100%;
+    margin-left: 0 !important;
+  }
+
+  .migration-search-bar {
+    width: 100%;
+    flex: 1 1 180px;
+  }
+
+  .status-filter-pills {
+    width: 100%;
+  }
+
+  .upload-zone-card {
+    padding: 16px 14px;
+  }
+
+  .upload-text-group {
+    text-align: center;
+  }
+
+  .review-modal-header {
+    padding: 10px 12px;
+  }
+
+  .rmh-page-nav {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .review-processing-steps {
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 10px;
+    gap: 4px;
+  }
+
+  .rds-card,
+  .rds-card-compact {
+    padding: 10px 12px;
+  }
+
+  .meas-grid-header {
+    grid-template-columns: 82px minmax(0, 1fr) 36px 24px;
+  }
+
+  .meas-grid-header > span:nth-child(4),
+  .meas-grid-header > span:nth-child(5),
+  .meas-grid-header > span:nth-child(6) {
+    display: none;
+  }
+
+  .measurements-edit-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .measurement-row {
+    border-right: none;
+    grid-template-columns: 82px minmax(0, 1fr) 36px 24px;
+  }
+
+  .measurement-row input,
+  .review-form-body .form-control,
+  .review-split-right .form-control,
+  .camera-device-select,
+  .batch-select-dropdown {
+    font-size: 16px;
+  }
+
+  .review-modal-footer {
+    padding: 10px 12px;
+  }
+
+  .review-actions-left,
+  .review-actions-right {
+    width: 100%;
+  }
+
+  .review-footer-nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  #btnRejectDocument,
+  #btnApproveAndImport {
+    min-width: 0;
+    flex: 1 1 130px;
+  }
+
+  .pagination-bar {
+    padding: 0;
+  }
+
+  .camera-modal-backdrop {
+    padding: 8px;
+  }
+
+  .camera-modal-card {
+    width: 96vw;
+    max-height: calc(100dvh - 16px);
+  }
+
+  .camera-header-controls {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .camera-device-select-wrap {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .camera-device-select {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .camera-tip-text {
+    display: none;
+  }
+
+  .camera-footer-actions {
+    width: 100%;
+  }
+
+  .camera-footer-actions .btn {
+    flex: 1 1 140px;
+    justify-content: center;
+  }
 }

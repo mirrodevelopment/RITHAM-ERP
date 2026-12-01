@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../../css/utilities.css">
   <link rel="stylesheet" href="backup.css">
 </head>
-<body>
+<body class="has-bottom-nav bkp-page">
 
   <div class="app-layout" id="app">
 
@@ -41,7 +41,7 @@
           <!-- Page Header -->
           <div class="page-header">
             <div class="page-header-left">
-              <div style="display:flex; align-items:center; gap:10px;">
+              <div style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
                 <h1 class="page-title">Database & System Backup</h1>
                 <span class="badge badge-primary" style="font-size:11px;">ADMIN ONLY</span>
                 <span class="badge badge-success" id="overallStatusBadge" style="font-size:11px;">
@@ -51,7 +51,7 @@
               <p class="page-subtitle">Automated daily PostgreSQL snapshots, external drive redundancy & disaster recovery archives</p>
             </div>
 
-            <div class="page-header-right flex items-center gap-3">
+            <div class="page-header-right flex items-center flex-wrap gap-3">
               <button class="btn btn-ghost btn-icon" id="refreshBackupBtn" title="Reload Backup Status">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
@@ -98,7 +98,7 @@
                 </svg>
               </div>
               <div>
-                <div style="display:flex; align-items:center; gap:8px;">
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:8px;">
                   <span class="location-banner-title">Current Backup Repository:</span>
                   <span class="badge badge-success" id="activeDriveTypeBadge" style="font-size:11px;">EXTERNAL USB</span>
                 </div>
@@ -280,15 +280,18 @@
                     <circle cx="11" cy="11" r="8"/>
                     <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                   </svg>
-                  <input type="text" id="backupSearchInput" placeholder="Filter by date or file name..." />
+                  <input type="search" id="backupSearchInput" name="bkpFilterQuery" placeholder="Filter by date or file name..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other" />
                 </div>
                 <div class="text-muted" style="font-size: 12px;" id="tableResultSummary">
                   Showing all archives
                 </div>
               </div>
 
+              <!-- Mobile Archive Cards Container (<= 768px) -->
+              <div class="bkp-mobile-cards" id="backupMobileCards"></div>
+
               <!-- Backups Table -->
-              <div class="backup-table-wrapper">
+              <div class="backup-table-wrapper bkp-table-wrapper">
                 <table class="backup-table">
                   <thead>
                     <tr>
@@ -379,6 +382,49 @@
         </div>
       </main>
 
+      <!-- Mobile Bottom Navigation Bar -->
+      <nav class="mobile-bottom-nav" id="bkpBottomNav" aria-label="Backup Mobile Navigation">
+        <a class="mobile-bnav-item" data-bnav="dashboard" href="../operations-desk/operations-desk.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+          <span class="mobile-bnav-label">Dashboard</span>
+        </a>
+        <a class="mobile-bnav-item" data-bnav="production" href="../production-desk/production-desk.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"></path>
+            <path d="M7 15l4-4 4 3 5-6"></path>
+          </svg>
+          <span class="mobile-bnav-label">Production</span>
+        </a>
+        <a class="mobile-bnav-item" data-bnav="orders" href="../order/order.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+          <span class="mobile-bnav-label">Orders</span>
+        </a>
+        <a class="mobile-bnav-item" data-bnav="deliveries" href="../delivery/delivery.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1" y="3" width="15" height="13"></rect>
+            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+          </svg>
+          <span class="mobile-bnav-label">Deliveries</span>
+        </a>
+        <button type="button" class="mobile-bnav-item active" data-bnav="more" id="bnavMoreBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="1"></circle>
+            <circle cx="19" cy="12" r="1"></circle>
+            <circle cx="5" cy="12" r="1"></circle>
+          </svg>
+          <span class="mobile-bnav-label">More</span>
+        </button>
+      </nav>
+
     </div>
   </div>
 
@@ -452,18 +498,19 @@
           <label for="customLocationInput" style="font-size: 12.5px; font-weight: 600; color: var(--text-primary); display: block; margin-bottom: 6px;">
             2. Selected Backup Folder (Absolute Path):
           </label>
-          <div style="display: flex; gap: 8px;">
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
             <input type="text" id="customLocationInput" class="form-control" placeholder="e.g. E:\ERP-Backups" style="font-family: monospace; font-size: 13.5px; flex: 1;" />
-            <button type="button" class="btn btn-secondary" id="browseSystemFolderBtn" style="gap:5px; white-space: nowrap;" title="Pick a folder on computer">
+            <button type="button" class="btn btn-secondary" id="browseSystemFolderBtn" style="gap:5px; white-space: nowrap;" title="Open Windows File Explorer folder picker on this PC">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
               Browse...
+            </button>
+            <button type="button" class="btn btn-ghost" id="toggleHostFolderListBtn" style="white-space: nowrap;" title="Browse or create folders inline on this PC">
+              Host List
             </button>
             <button type="button" class="btn btn-ghost" id="testWriteAccessBtn" style="white-space: nowrap;">
               Test Access
             </button>
           </div>
-          <!-- Hidden file input for webkitdirectory picker -->
-          <input type="file" id="systemFolderPicker" webkitdirectory directory style="display:none;" />
           <div id="testWriteResult" style="margin-top: 6px; font-size: 12.5px; display: none;"></div>
 
           <!-- Server Directory Browser (Host Drive & Subfolder Explorer) -->
@@ -512,7 +559,7 @@
             <div>
               <div style="font-weight: 600; font-size: 13px; color: var(--text-primary);">Save as Persistent Default Repository</div>
               <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
-                Updates <code>backup-config.json</code> and <code>erp-backup.ps1</code> so automated daily backups (7:00 PM or configured time) and device-reconnect backups target this folder.
+                Updates <code>backup-config.json</code> so automated daily backups (7:00 PM or configured time) and device-reconnect backups target this folder.
               </div>
             </div>
           </label>
@@ -675,9 +722,9 @@ powershell -ExecutionPolicy Bypass -File "d:\ritham-erp\scripts\backup\erp-resto
 
         <!-- Archive Inspection & Summary Box -->
         <div id="archiveInspectionCard" class="backup-bundle-card" style="margin-top: 14px; display: none;">
-          <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;">
-            <div>
-              <div style="font-weight: 600; font-size: 13.5px; color: var(--text-primary); font-family: monospace;" id="inspectCardFileName">--</div>
+          <div style="display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+            <div style="min-width:0;flex:1;">
+              <div style="font-weight: 600; font-size: 13.5px; color: var(--text-primary); font-family: monospace; word-break: break-all;" id="inspectCardFileName">--</div>
               <div style="font-size: 12px; color: var(--text-secondary); margin-top: 3px;" id="inspectCardMeta">-- MB • Category: --</div>
             </div>
             <span class="badge badge-success" id="inspectCardBadge" style="font-size: 11px;">TOC Verified</span>
@@ -757,7 +804,7 @@ powershell -ExecutionPolicy Bypass -File "d:\ritham-erp\scripts\backup\erp-resto
 
       </div>
 
-      <div class="modal-footer" style="padding: 14px 22px; border-top: 1px solid var(--border-default); display: flex; justify-content: space-between;">
+      <div class="modal-footer" style="padding: 14px 22px; border-top: 1px solid var(--border-default); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
         <button type="button" class="btn btn-ghost" id="cancelImportModalBtn">Cancel</button>
         <button type="button" class="btn btn-primary" id="executeRestoreBtn" style="gap: 7px;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -802,7 +849,7 @@ powershell -ExecutionPolicy Bypass -File "d:\ritham-erp\scripts\backup\erp-resto
       </div>
       <div class="modal-footer" style="justify-content: space-between; gap: 8px; flex-wrap: wrap;">
         <button type="button" class="btn btn-ghost" id="closeRestoreSuccessPopupBtn">OK, Stay Here</button>
-        <div style="display: flex; gap: 8px;">
+        <div style="display: flex; flex-wrap: wrap; gap: 8px;">
           <a href="#" id="popupOpenCustomersLink" class="btn btn-secondary">Open Customers</a>
           <a href="#" id="popupOpenOrdersLink" class="btn btn-primary">Open Order Desk</a>
         </div>

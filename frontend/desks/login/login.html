@@ -139,39 +139,10 @@
             <div class="login-spinner hidden" id="loginSpinner"></div>
           </button>
 
-          <!-- Quick Demo Login Section -->
-          <div class="quick-demo-section">
-            <div class="quick-demo-heading">
-              ⚡ Quick Demo Logins
-            </div>
-
-            <!-- Global Admin -->
-            <button type="button" class="quick-admin-btn quick-login-btn" data-user="admin" data-pass="Admin@123">
-              <span>🔑</span>
-              <span>System Administrator (All Branches / Global)</span>
-            </button>
-
-            <!-- Main Branch (Chennai) -->
-            <div>
-              <div class="quick-branch-title">
-                <span>🏢</span>
-                <span>Main Branch — Chennai (BR-001)</span>
-              </div>
-              <div class="quick-login-grid" style="margin-bottom: 0;">
-                <button type="button" class="quick-login-btn" data-user="reception" data-pass="Reception@123">
-                  <span>📋</span> Reception
-                </button>
-                <button type="button" class="quick-login-btn" data-user="production" data-pass="Production@123">
-                  <span>✂️</span> Production
-                </button>
-                <button type="button" class="quick-login-btn" data-user="manager" data-pass="Manager@123">
-                  <span>📊</span> Manager
-                </button>
-              </div>
-            </div>
-          </div>
-
         </form>
+
+        <!-- Quick Login (built-in accounts + remembered staff users) -->
+        <div id="quickLoginMount"></div>
 
         <div class="login-footer">
           <span>Ritham ERP v1.0</span>

@@ -13,7 +13,7 @@
 
 /* ── Constants ──────────────────────────────────────────────────────── */
 
-const PAGE_SIZE  = 20;
+let PAGE_SIZE = 10;
 const SEARCH_DEBOUNCE_MS = 400;
 
 /* ── State ──────────────────────────────────────────────────────────── */
@@ -23,10 +23,13 @@ let currentSearch = '';
 let totalPages    = 0;
 let totalElements = 0;
 let searchTimer   = null;
+let _isLoadingCustomers = false;
+let _customersHasLoaded = false;
 
 /* ── DOM refs ───────────────────────────────────────────────────────── */
 
 const tableBody     = document.getElementById('customerTableBody');
+const mobileCards   = document.getElementById('customerMobileCards');
 const pagination    = document.getElementById('pagination');
 const searchInput   = document.getElementById('searchInput');
 const countLabel    = document.getElementById('customerCountLabel');
@@ -62,9 +65,11 @@ function highlight(text, query) {
 /* ── Load customers ─────────────────────────────────────────────────── */
 
 async function loadCustomers(silent = false) {
+  if (silent && _isLoadingCustomers) return;
+  _isLoadingCustomers = true;
   // Skeleton rows on initial/manual load; skip during background poll to avoid flicker
   const hasRows = !!document.querySelector('#customersTableBody tr[data-mobile], #customerTableBody tr[data-mobile], #customersBody tr[data-mobile]');
-  if (!silent || !hasRows) {
+  if (!silent || (!hasRows && !_customersHasLoaded)) {
     renderSkeleton();
   }
 
@@ -82,6 +87,7 @@ async function loadCustomers(silent = false) {
 
     totalPages    = page.totalPages   ?? 0;
     totalElements = page.totalElements ?? 0;
+    _customersHasLoaded = true;
 
     const customers = page.content || [];
 
@@ -90,7 +96,11 @@ async function loadCustomers(silent = false) {
     updateLabels();
 
   } catch (err) {
-    renderError(err.message || 'Failed to load customers.');
+    if (!silent || !_customersHasLoaded) {
+      renderError(err.message || 'Failed to load customers.');
+    }
+  } finally {
+    _isLoadingCustomers = false;
   }
 }
 
@@ -112,30 +122,47 @@ function renderSkeleton() {
       <td style="text-align:right;"><span class="skeleton skeleton-text" style="width:120px;margin-left:auto;display:inline-block;"></span></td>
     </tr>
   `).join('');
+
+  if (mobileCards) {
+    mobileCards.innerHTML = Array.from({ length: 4 }, () => `
+      <div class="cust-mcard">
+        <div class="cust-mcard-top">
+          <span class="skeleton" style="width:40px;height:40px;border-radius:50%;flex-shrink:0;"></span>
+          <div style="flex:1;display:flex;flex-direction:column;gap:6px;">
+            <span class="skeleton skeleton-text" style="width:60%;"></span>
+            <span class="skeleton skeleton-text" style="width:40%;"></span>
+          </div>
+        </div>
+        <div class="cust-mcard-footer">
+          <span class="skeleton skeleton-text" style="width:72px;height:22px;border-radius:9999px;"></span>
+          <span class="skeleton skeleton-text" style="width:84px;"></span>
+          <span class="skeleton skeleton-text" style="width:120px;height:26px;border-radius:9px;"></span>
+        </div>
+      </div>
+    `).join('');
+  }
 }
 
 /* ── Render: customer rows ──────────────────────────────────────────── */
 
 function renderTable(customers) {
   if (!customers.length) {
-    tableBody.innerHTML = `
-      <tr>
-        <td colspan="6">
-          <div class="customer-empty">
-            <svg class="customer-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
-              <circle cx="9" cy="7" r="4"/>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-            </svg>
-            <h3>${currentSearch ? 'No customers found' : 'No customers yet'}</h3>
-            <p>${currentSearch
-                ? `No results for "<strong>${currentSearch}</strong>". Try a different search.`
-                : 'Add your first customer using the "New Customer" button above.'}</p>
-          </div>
-        </td>
-      </tr>
+    const emptyStateHtml = `
+      <div class="customer-empty">
+        <svg class="customer-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+        </svg>
+        <h3>${currentSearch ? 'No customers found' : 'No customers yet'}</h3>
+        <p>${currentSearch
+            ? `No results for "<strong>${Utils.escapeHtml(currentSearch)}</strong>". Try a different search.`
+            : 'Add your first customer using the "New Customer" button above.'}</p>
+      </div>
     `;
+    tableBody.innerHTML = `<tr><td colspan="6">${emptyStateHtml}</td></tr>`;
+    if (mobileCards) mobileCards.innerHTML = `<div class="cust-mcard-empty">${emptyStateHtml}</div>`;
     return;
   }
 
@@ -195,68 +222,147 @@ function renderTable(customers) {
       </tr>
     `;
   }).join('');
+
+  if (mobileCards) {
+    mobileCards.innerHTML = customers.map((c, idx) => {
+      const name = c.customerName || '—';
+      const mobileRaw = String(c.customerMobile || '').trim();
+      const mobile = mobileRaw || '—';
+      const orders = Number(c.totalOrders ?? 0);
+      const created = c.createdAt
+        ? new Date(c.createdAt).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' })
+        : '—';
+      const av = initials(name);
+      const hName = highlight(Utils.escapeHtml(name), Utils.escapeHtml(currentSearch));
+      const hMobile = highlight(Utils.escapeHtml(mobile), Utils.escapeHtml(currentSearch));
+      const escMobileArg = mobile.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const escNameArg = name.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const menuId = `custCardMenu-${idx}`;
+      const telHref = mobileRaw ? `tel:${encodeURIComponent(mobileRaw.replace(/\s+/g, ''))}` : '';
+      const orderText = `${orders} ${orders === 1 ? 'Order' : 'Orders'}`;
+
+      return `
+        <article class="cust-mcard" onclick="window.onCustMobileCardClick(event, '${escMobileArg}', '${escNameArg}')">
+          <div class="cust-mcard-top">
+            <div class="cust-mcard-avatar">${Utils.escapeHtml(av)}</div>
+            <div class="cust-mcard-info">
+              <div class="cust-mcard-name">${hName}</div>
+              <div class="cust-mcard-phone">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                </svg>
+                <span>${hMobile}</span>
+              </div>
+            </div>
+            <div class="cust-mcard-more-wrap">
+              <button type="button" class="cust-mcard-more-btn" aria-label="Customer actions" onclick="window.toggleCustCardMenu(event, '${menuId}')">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="5" r="1.2" fill="currentColor"></circle>
+                  <circle cx="12" cy="12" r="1.2" fill="currentColor"></circle>
+                  <circle cx="12" cy="19" r="1.2" fill="currentColor"></circle>
+                </svg>
+              </button>
+              <div class="cust-mcard-menu hidden" id="${menuId}">
+                <button type="button" class="cust-mcard-menu-item" onclick="event.stopPropagation(); viewCustomer('${escMobileArg}','${escNameArg}')">View Customer &amp; Orders</button>
+                <button type="button" class="cust-mcard-menu-item" onclick="event.stopPropagation(); window.openCustomerMeasurements('${escMobileArg}','${escNameArg}')">Customer Measurements</button>
+                <a href="../order/order.html?action=new&mobile=${encodeURIComponent(mobileRaw)}" class="cust-mcard-menu-item" onclick="event.stopPropagation()">+ New Order</a>
+                ${telHref ? `<a href="${telHref}" class="cust-mcard-menu-item" onclick="event.stopPropagation()">Call Customer</a>` : ''}
+              </div>
+            </div>
+          </div>
+
+          <div class="cust-mcard-footer">
+            <span class="cust-mcard-orders-pill ${orders === 0 ? 'is-zero' : ''}">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="4" ry="4"></rect>
+                <line x1="8" y1="9" x2="16" y2="9"></line>
+                <line x1="8" y1="13" x2="14" y2="13"></line>
+              </svg>
+              <span>${orderText}</span>
+            </span>
+            <span class="cust-mcard-date">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+              <span>${Utils.escapeHtml(created)}</span>
+            </span>
+            <div class="cust-mcard-actions">
+              <button type="button" class="cust-mcard-btn" onclick="event.stopPropagation(); window.openCustomerMeasurements('${escMobileArg}','${escNameArg}')">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 20h18L3 4v16z"></path>
+                  <path d="M7 16h5"></path>
+                </svg>
+                <span>Measurements</span>
+              </button>
+              <button type="button" class="cust-mcard-btn" onclick="event.stopPropagation(); viewCustomer('${escMobileArg}','${escNameArg}')">
+                <span>View</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="9 18 15 12 9 6"></polyline>
+                </svg>
+              </button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
 }
+
+window.toggleCustCardMenu = function(event, menuId) {
+  event.stopPropagation();
+  const target = document.getElementById(menuId);
+  document.querySelectorAll('.cust-mcard-menu').forEach(m => {
+    if (m !== target) m.classList.add('hidden');
+  });
+  target?.classList.toggle('hidden');
+};
+
+window.onCustMobileCardClick = function(event, mobile, name) {
+  if (event.target.closest('button') || event.target.closest('a') || event.target.closest('.cust-mcard-more-wrap')) return;
+  if (typeof Utils !== 'undefined' && Utils.hasTextSelection()) return;
+  viewCustomer(mobile, name);
+};
 
 /* ── Render: error state ────────────────────────────────────────────── */
 
 function renderError(msg) {
-  tableBody.innerHTML = `
-    <tr>
-      <td colspan="6">
-        <div class="customer-empty">
-          <svg class="customer-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-          </svg>
-          <h3>Failed to load customers</h3>
-          <p>${msg}</p>
-        </div>
-      </td>
-    </tr>
+  const errHtml = `
+    <div class="customer-empty">
+      <svg class="customer-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <h3>Failed to load customers</h3>
+      <p>${Utils.escapeHtml(msg)}</p>
+    </div>
   `;
+  tableBody.innerHTML = `<tr><td colspan="6">${errHtml}</td></tr>`;
+  if (mobileCards) mobileCards.innerHTML = `<div class="cust-mcard-empty">${errHtml}</div>`;
 }
 
 /* ── Render: pagination ─────────────────────────────────────────────── */
 
 function renderPagination() {
-  if (totalPages <= 1) {
-    pagination.innerHTML = '';
-    return;
+  if (!pagination) return;
+  if (typeof Utils.renderPagination === 'function') {
+    Utils.renderPagination(pagination, {
+      currentPage: currentPage + 1,
+      totalPages,
+      totalItems: totalElements,
+      pageSize: PAGE_SIZE,
+      itemLabel: 'customers',
+      pageSizeOptions: [10, 15, 25, 50, 100],
+      onPageChange: (nextPage) => goToPage(nextPage - 1),
+      onPageSizeChange: (nextSize) => {
+        PAGE_SIZE = nextSize;
+        currentPage = 0;
+        loadCustomers();
+      },
+      scrollTarget: '#content',
+    });
   }
-
-  const from = currentPage * PAGE_SIZE + 1;
-  const to   = Math.min((currentPage + 1) * PAGE_SIZE, totalElements);
-
-  let pagesHtml = '';
-
-  const start = Math.max(0, currentPage - 2);
-  const end   = Math.min(totalPages - 1, currentPage + 2);
-
-  if (start > 0) {
-    pagesHtml += `<button class="pagination-btn" onclick="goToPage(0)">1</button>`;
-    if (start > 1) pagesHtml += `<span style="color:var(--text-muted);padding:0 4px;">…</span>`;
-  }
-
-  for (let p = start; p <= end; p++) {
-    pagesHtml += `<button class="pagination-btn${p === currentPage ? ' active' : ''}" onclick="goToPage(${p})">${p + 1}</button>`;
-  }
-
-  if (end < totalPages - 1) {
-    if (end < totalPages - 2) pagesHtml += `<span style="color:var(--text-muted);padding:0 4px;">…</span>`;
-    pagesHtml += `<button class="pagination-btn" onclick="goToPage(${totalPages - 1})">${totalPages}</button>`;
-  }
-
-  pagination.innerHTML = `
-    <span class="pagination-info">Showing ${from}–${to} of ${totalElements} customers</span>
-    <div class="pagination-controls">
-      <button class="pagination-btn" id="prevPageBtn" onclick="goToPage(${currentPage - 1})" ${currentPage === 0 ? 'disabled' : ''}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>
-      </button>
-      ${pagesHtml}
-      <button class="pagination-btn" id="nextPageBtn" onclick="goToPage(${currentPage + 1})" ${currentPage >= totalPages - 1 ? 'disabled' : ''}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
-      </button>
-    </div>
-  `;
 }
 
 /* ── Labels ─────────────────────────────────────────────────────────── */
@@ -277,6 +383,7 @@ function goToPage(p) {
   if (p < 0 || p >= totalPages) return;
   currentPage = p;
   loadCustomers();
+  document.getElementById('content')?.scrollTo({ top: 0, behavior: 'smooth' });
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -579,11 +686,29 @@ const msrNameTitle     = document.getElementById('msrCustNameTitle');
 const msrMobileSub     = document.getElementById('msrCustMobileSub');
 const msrGarmentSelect = document.getElementById('custMsrGarmentType');
 const msrNotesInput    = document.getElementById('custMsrNotes');
-const msrBlousePanel   = document.getElementById('custMsrBlousePanel');
-const msrChudiPanel    = document.getElementById('custMsrChudiPanel');
-const saveCustMsrBtn   = document.getElementById('saveCustMsrBtn');
-const closeCustMsrBtn  = document.getElementById('closeCustomerMeasurementsModal');
-const closeCustMsrBtn2 = document.getElementById('closeCustMsrModalBtn');
+const msrBlousePanel    = document.getElementById('custMsrBlousePanel');
+const msrChudiPanel     = document.getElementById('custMsrChudiPanel');
+const msrFrockPanel     = document.getElementById('custMsrFrockPanel');
+const msrHalfSareePanel = document.getElementById('custMsrHalfSareePanel');
+const saveCustMsrBtn    = document.getElementById('saveCustMsrBtn');
+const closeCustMsrBtn   = document.getElementById('closeCustomerMeasurementsModal');
+const closeCustMsrBtn2  = document.getElementById('closeCustMsrModalBtn');
+
+if (typeof Utils !== 'undefined' && Utils.renderChudiFormatMeasurementFields) {
+  Utils.renderChudiFormatMeasurementFields('custMsrFrockGrid', 'frock', 'customer');
+  Utils.renderChudiFormatMeasurementFields('custMsrHalfSareeGrid', 'half_saree', 'customer');
+}
+
+const CUST_MSR_PANELS = {
+  BLOUSE:     { panel: msrBlousePanel,    selector: '#custMsrBlousePanel input[data-garment="blouse"]' },
+  CHUDI:      { panel: msrChudiPanel,     selector: '#custMsrChudiPanel input[data-garment="chudi"]' },
+  FROCK:      { panel: msrFrockPanel,     selector: '#custMsrFrockPanel input[data-garment="frock"]' },
+  HALF_SAREE: { panel: msrHalfSareePanel, selector: '#custMsrHalfSareePanel input[data-garment="half_saree"]' },
+};
+
+function getCustMsrConfig(garmentType) {
+  return CUST_MSR_PANELS[String(garmentType || 'BLOUSE').toUpperCase()] || CUST_MSR_PANELS.CHUDI;
+}
 
 function closeCustomerMeasurements() {
   msrModalBackdrop?.classList.add('hidden');
@@ -596,9 +721,10 @@ msrModalBackdrop?.addEventListener('click', e => {
 });
 
 function toggleMsrPanels() {
-  const isBlouse = msrGarmentSelect.value === 'BLOUSE';
-  if (msrBlousePanel) msrBlousePanel.style.display = isBlouse ? 'block' : 'none';
-  if (msrChudiPanel)  msrChudiPanel.style.display  = isBlouse ? 'none' : 'block';
+  const selected = String(msrGarmentSelect?.value || 'BLOUSE').toUpperCase();
+  Object.entries(CUST_MSR_PANELS).forEach(([gType, cfg]) => {
+    if (cfg.panel) cfg.panel.style.display = selected === gType ? 'block' : 'none';
+  });
 }
 
 msrGarmentSelect?.addEventListener('change', () => {
@@ -616,12 +742,11 @@ async function loadSavedSpecsForGarment(mobile, garmentType) {
     if (record && record.measurements) {
       const cleanNote = (record.notes && !record.notes.includes('Order #') && !record.notes.includes('Auto-synced')) ? record.notes : '';
       if (msrNotesInput) msrNotesInput.value = cleanNote;
-      const selector = garmentType === 'BLOUSE'
-        ? '#custMsrBlousePanel input[data-garment="blouse"]'
-        : '#custMsrChudiPanel input[data-garment="chudi"]';
+      const normalized = Utils.normalizeMeasurementMap(garmentType, record.measurements);
+      const { selector } = getCustMsrConfig(garmentType);
       document.querySelectorAll(selector).forEach(inp => {
         const k = inp.getAttribute('data-key');
-        inp.value = record.measurements[k] || '';
+        inp.value = normalized[k] || '';
       });
     }
   } catch (_) {}
@@ -649,14 +774,13 @@ window.openCustomerMeasurements = async function(mobile, name) {
     const res = await Api.get(`${API.MEASUREMENTS}/customer/${mobile}/latest`);
     const record = res?.data ?? res;
     if (record && record.garmentType && record.measurements) {
-      if (msrGarmentSelect) msrGarmentSelect.value = record.garmentType;
+      const gType = record.garmentType.toUpperCase();
+      if (msrGarmentSelect && CUST_MSR_PANELS[gType]) msrGarmentSelect.value = gType;
       toggleMsrPanels();
       const cleanNote = (record.notes && !record.notes.includes('Order #') && !record.notes.includes('Auto-synced')) ? record.notes : '';
       if (msrNotesInput) msrNotesInput.value = cleanNote;
-      const normalized = Utils.normalizeMeasurementMap(record.garmentType, record.measurements);
-      const selector = record.garmentType === 'BLOUSE'
-        ? '#custMsrBlousePanel input[data-garment="blouse"]'
-        : '#custMsrChudiPanel input[data-garment="chudi"]';
+      const normalized = Utils.normalizeMeasurementMap(gType, record.measurements);
+      const { selector } = getCustMsrConfig(gType);
       document.querySelectorAll(selector).forEach(inp => {
         const k = inp.getAttribute('data-key');
         inp.value = normalized[k] || '';
@@ -679,9 +803,7 @@ saveCustMsrBtn?.addEventListener('click', async () => {
   const notes = (rawNotes && !rawNotes.includes('Order #') && !rawNotes.includes('Auto-synced')) ? rawNotes : null;
 
   const measurements = {};
-  const selector = garment === 'BLOUSE'
-    ? '#custMsrBlousePanel input[data-garment="blouse"]'
-    : '#custMsrChudiPanel input[data-garment="chudi"]';
+  const { selector } = getCustMsrConfig(garment);
 
   document.querySelectorAll(selector).forEach(inp => {
     const v = inp.value.trim();
@@ -724,6 +846,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Init Components ─────────────────────────────────────────────────
   Sidebar.init({ activePage: 'customer' });
   Header.init({ title: 'Customers', subtitle: 'Customer Management' });
+  Sidebar.bindBottomNav(document.getElementById('customerBottomNav'));
+
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.cust-mcard-menu:not(.hidden)').forEach(m => m.classList.add('hidden'));
+  });
 
   if (typeof StageRegistry !== 'undefined') {
     try { await StageRegistry.init(); } catch (_) {}
@@ -772,9 +899,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   // ── Load Data ───────────────────────────────────────────────────────
   await loadCustomers();
 
-  // ── Auto-polling & Focus Auto-refresh ──────────────────────────────────────
-  setInterval(() => loadCustomers(true), 10000);
-  window.addEventListener('focus', () => loadCustomers(true));
+  // ── Auto-polling & Focus Auto-refresh (silent, non-destructive) ──────────
+  setInterval(() => {
+    if (!document.hidden) loadCustomers(true);
+  }, 10000);
+  window.addEventListener('focus', () => {
+    if (!document.hidden) loadCustomers(true);
+  });
 
   // Check URL params to auto-open modal or focus search if navigated from Quick Actions
   const params = new URLSearchParams(window.location.search);

@@ -125,6 +125,40 @@ class ExtractionServiceTest {
         }
 
         @Test
+        @DisplayName("Detects FROCK from heading and extracts 18 Chudi-format fields")
+        void detectsFrockAndExtractsChudiLayoutMeasurements() {
+            String ocr = CHUDI_FULL_OCR.replace("CHUDI", "FROCK");
+            ExtractedData result = service.extract(ocr);
+            assertThat(result.order().garmentType()).isEqualTo("FROCK");
+            assertThat(result.order().measurements())
+                    .hasSize(18)
+                    .containsEntry("FN", "14")
+                    .containsEntry("SL-1", "11")
+                    .containsEntry("BD", "6");
+        }
+
+        @Test
+        @DisplayName("Detects HALF SAREE from raw heading and split WordBoxes and extracts 18 Chudi-format fields")
+        void detectsHalfSareeAndExtractsChudiLayoutMeasurements() {
+            String ocr = CHUDI_FULL_OCR.replace("CHUDI", "HALF SAREE");
+            ExtractedData rawResult = service.extract(ocr);
+            assertThat(rawResult.order().garmentType()).isEqualTo("HALF_SAREE");
+            assertThat(rawResult.order().measurements())
+                    .hasSize(18)
+                    .containsEntry("FN", "14")
+                    .containsEntry("SL-1", "11")
+                    .containsEntry("BD", "6");
+
+            List<OcrService.WordBox> wordBoxes = List.of(
+                    new OcrService.WordBox("HALF", 0.40, 0.05, 0.08, 0.03, 95.0f),
+                    new OcrService.WordBox("SAREE", 0.49, 0.05, 0.10, 0.03, 95.0f)
+            );
+            ExtractedData wbResult = service.extract(ocr, wordBoxes, "PORTRAIT");
+            assertThat(wbResult.order().garmentType()).isEqualTo("HALF_SAREE");
+            assertThat(wbResult.regions()).containsKey("field_revGarmentType");
+        }
+
+        @Test
         @DisplayName("Falls back to NEEDS_REVIEW when garment cannot be determined")
         void fallsBackToNeedsReview() {
             String ocr = "Name: Unknown\nPh. No.: 9876543210\n";

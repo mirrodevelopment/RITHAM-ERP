@@ -3,6 +3,7 @@ package com.ritham.erp.module.order.service;
 import com.ritham.erp.module.branch.entity.Branch;
 import com.ritham.erp.module.branch.repository.BranchRepository;
 import com.ritham.erp.module.customer.dto.CustomerMeasurementResponse;
+import com.ritham.erp.module.customer.dto.SaveCustomerMeasurementRequest;
 
 import com.ritham.erp.module.customer.entity.Customer;
 import com.ritham.erp.module.customer.repository.CustomerMeasurementRepository;
@@ -283,5 +284,172 @@ class MeasurementSnapshotProtectionTest {
         assertNotNull(resp);
         assertNotNull(resp.getMeasurements());
         assertTrue(resp.getMeasurements().isEmpty());
+    }
+
+    @Test
+    @DisplayName("Multi-garment order persists separate OrderMeasurement rows per garment and restores both")
+    void testMultiGarmentOrderPersistsAndRestoresAllGarmentSnapshots() {
+        String mobile = "9876543210";
+
+        CreateOrderRequest req = new CreateOrderRequest();
+        req.setCustomerMobile(mobile);
+        req.setDeliveryDate(LocalDateTime.now().plusDays(4));
+        req.setTotalAmount(new BigDecimal("3200.00"));
+        req.setAdvanceAmount(new BigDecimal("1000.00"));
+        req.setGarmentTypes(List.of("BLOUSE", "CHUDI"));
+        req.setGarmentMeasurements(Map.of(
+                "BLOUSE", Map.of("LTH", "14.5", "B-2", "36"),
+                "CHUDI", Map.of("L", "42", "B", "36")
+        ));
+
+        when(customerRepository.findByCustomerMobile(mobile)).thenReturn(Optional.of(testCustomer));
+        when(branchRepository.findById(1L)).thenReturn(Optional.of(testBranch));
+
+        CustomerOrder savedOrder = CustomerOrder.builder()
+                .id(401L)
+                .orderNumber("ORD-20261128-0401")
+                .customerMobile(mobile)
+                .garmentType("BLOUSE, CHUDI")
+                .totalAmount(new BigDecimal("3200.00"))
+                .advanceAmount(new BigDecimal("1000.00"))
+                .paidAmount(new BigDecimal("1000.00"))
+                .status("PENDING")
+                .branch(testBranch)
+                .build();
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> {
+            CustomerOrder arg = inv.getArgument(0);
+            assertEquals("BLOUSE, CHUDI", arg.getGarmentType());
+            return savedOrder;
+        });
+
+        OrderResponse created = orderService.createOrder(req);
+        assertEquals("BLOUSE, CHUDI", created.getGarmentType());
+        assertEquals(List.of("BLOUSE", "CHUDI"), created.getGarmentTypes());
+        assertNotNull(created.getGarmentMeasurements());
+        assertEquals("14.5", created.getGarmentMeasurements().get("BLOUSE").get("LTH"));
+        assertEquals("42", created.getGarmentMeasurements().get("CHUDI").get("L"));
+
+        ArgumentCaptor<OrderMeasurement> captor = ArgumentCaptor.forClass(OrderMeasurement.class);
+        verify(orderMeasurementRepository, times(2)).save(captor.capture());
+        List<OrderMeasurement> savedRows = captor.getAllValues();
+        assertEquals(2, savedRows.size());
+        assertEquals("BLOUSE", savedRows.get(0).getGarmentType());
+        assertEquals("CHUDI", savedRows.get(1).getGarmentType());
+
+        when(orderRepository.findById(401L)).thenReturn(Optional.of(savedOrder));
+        when(orderMeasurementRepository.findAllByOrderIdOrderByIdAsc(401L)).thenReturn(savedRows);
+
+        OrderResponse fetched = orderService.getOrderById(401L);
+        assertEquals(List.of("BLOUSE", "CHUDI"), fetched.getGarmentTypes());
+        assertEquals("36", fetched.getGarmentMeasurements().get("BLOUSE").get("B-2"));
+        assertEquals("42", fetched.getGarmentMeasurements().get("CHUDI").get("L"));
+    }
+
+    @Test
+    @DisplayName("FROCK uses Chudi 18-spec layout but stores OrderMeasurement and CustomerMeasurement separately from CHUDI")
+    void testFrockStoresOrderSnapshotAndCustomerProfileSeparatelyFromChudi() {
+        String mobile = "9876543210";
+
+        CreateOrderRequest req = new CreateOrderRequest();
+        req.setCustomerMobile(mobile);
+        req.setDeliveryDate(LocalDateTime.now().plusDays(4));
+        req.setTotalAmount(new BigDecimal("2800.00"));
+        req.setAdvanceAmount(new BigDecimal("500.00"));
+        req.setGarmentTypes(List.of("CHUDI", "FROCK"));
+        req.setGarmentMeasurements(Map.of(
+                "CHUDI", Map.of("F.N.", "6", "L", "42", "B", "36"),
+                "FROCK", Map.of("F.N.", "5.5", "L", "38", "B", "34")
+        ));
+
+        when(customerRepository.findByCustomerMobile(mobile)).thenReturn(Optional.of(testCustomer));
+        when(branchRepository.findById(1L)).thenReturn(Optional.of(testBranch));
+
+        CustomerOrder savedOrder = CustomerOrder.builder()
+                .id(402L)
+                .orderNumber("ORD-20261128-0402")
+                .customerMobile(mobile)
+                .garmentType("CHUDI, FROCK")
+                .totalAmount(new BigDecimal("2800.00"))
+                .advanceAmount(new BigDecimal("500.00"))
+                .paidAmount(new BigDecimal("500.00"))
+                .status("PENDING")
+                .branch(testBranch)
+                .build();
+        when(orderRepository.save(any(CustomerOrder.class))).thenReturn(savedOrder);
+
+        OrderResponse created = orderService.createOrder(req);
+        assertEquals("CHUDI, FROCK", created.getGarmentType());
+        assertEquals(List.of("CHUDI", "FROCK"), created.getGarmentTypes());
+        assertEquals("42", created.getGarmentMeasurements().get("CHUDI").get("L"));
+        assertEquals("38", created.getGarmentMeasurements().get("FROCK").get("L"));
+
+        ArgumentCaptor<OrderMeasurement> omCaptor = ArgumentCaptor.forClass(OrderMeasurement.class);
+        verify(orderMeasurementRepository, times(2)).save(omCaptor.capture());
+        List<OrderMeasurement> savedRows = omCaptor.getAllValues();
+        assertEquals("CHUDI", savedRows.get(0).getGarmentType());
+        assertEquals("FROCK", savedRows.get(1).getGarmentType());
+
+        ArgumentCaptor<SaveCustomerMeasurementRequest> cmCaptor =
+                ArgumentCaptor.forClass(SaveCustomerMeasurementRequest.class);
+        verify(customerMeasurementService, times(2)).saveOrUpdate(cmCaptor.capture());
+        List<SaveCustomerMeasurementRequest> cmReqs = cmCaptor.getAllValues();
+        assertEquals("CHUDI", cmReqs.get(0).getGarmentType());
+        assertEquals("42", cmReqs.get(0).getMeasurements().get("L"));
+        assertEquals("FROCK", cmReqs.get(1).getGarmentType());
+        assertEquals("38", cmReqs.get(1).getMeasurements().get("L"));
+    }
+
+    @Test
+    @DisplayName("HALF_SAREE uses Chudi 18-spec layout but stores OrderMeasurement and CustomerMeasurement separately from CHUDI")
+    void testHalfSareeStoresOrderSnapshotAndCustomerProfileSeparatelyFromChudi() {
+        String mobile = "9876543210";
+
+        CreateOrderRequest req = new CreateOrderRequest();
+        req.setCustomerMobile(mobile);
+        req.setDeliveryDate(LocalDateTime.now().plusDays(4));
+        req.setTotalAmount(new BigDecimal("3500.00"));
+        req.setAdvanceAmount(new BigDecimal("1000.00"));
+        req.setGarmentTypes(List.of("CHUDI", "HALF_SAREE"));
+        req.setGarmentMeasurements(Map.of(
+                "CHUDI", Map.of("F.N.", "6", "L", "42", "B", "36"),
+                "HALF_SAREE", Map.of("F.N.", "6.5", "L", "39", "B", "35")
+        ));
+
+        when(customerRepository.findByCustomerMobile(mobile)).thenReturn(Optional.of(testCustomer));
+        when(branchRepository.findById(1L)).thenReturn(Optional.of(testBranch));
+
+        CustomerOrder savedOrder = CustomerOrder.builder()
+                .id(403L)
+                .orderNumber("ORD-20261128-0403")
+                .customerMobile(mobile)
+                .garmentType("CHUDI, HALF_SAREE")
+                .totalAmount(new BigDecimal("3500.00"))
+                .advanceAmount(new BigDecimal("1000.00"))
+                .paidAmount(new BigDecimal("1000.00"))
+                .status("PENDING")
+                .branch(testBranch)
+                .build();
+        when(orderRepository.save(any(CustomerOrder.class))).thenReturn(savedOrder);
+
+        OrderResponse created = orderService.createOrder(req);
+        assertEquals("CHUDI, HALF_SAREE", created.getGarmentType());
+        assertEquals(List.of("CHUDI", "HALF_SAREE"), created.getGarmentTypes());
+        assertEquals("42", created.getGarmentMeasurements().get("CHUDI").get("L"));
+        assertEquals("39", created.getGarmentMeasurements().get("HALF_SAREE").get("L"));
+
+        ArgumentCaptor<OrderMeasurement> omCaptor = ArgumentCaptor.forClass(OrderMeasurement.class);
+        verify(orderMeasurementRepository, times(2)).save(omCaptor.capture());
+        List<OrderMeasurement> savedRows = omCaptor.getAllValues();
+        assertEquals("CHUDI", savedRows.get(0).getGarmentType());
+        assertEquals("HALF_SAREE", savedRows.get(1).getGarmentType());
+
+        ArgumentCaptor<SaveCustomerMeasurementRequest> cmCaptor =
+                ArgumentCaptor.forClass(SaveCustomerMeasurementRequest.class);
+        verify(customerMeasurementService, times(2)).saveOrUpdate(cmCaptor.capture());
+        List<SaveCustomerMeasurementRequest> cmReqs = cmCaptor.getAllValues();
+        assertEquals("CHUDI", cmReqs.get(0).getGarmentType());
+        assertEquals("42", cmReqs.get(0).getMeasurements().get("L"));
+        assertEquals("HALF_SAREE", cmReqs.get(1).getGarmentType());
+        assertEquals("39", cmReqs.get(1).getMeasurements().get("L"));
     }
 }

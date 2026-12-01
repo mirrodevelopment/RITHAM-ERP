@@ -13,7 +13,15 @@ const PAYMENT_STATUS_META = {
   PARTIAL: { label: 'Partial', cls: 'rpt-badge-blue' },
   PAID: { label: 'Paid', cls: 'rpt-badge-green' },
   REFUNDED: { label: 'Refunded', cls: 'rpt-badge-muted' },
+  PARTIALLY_REFUNDED: { label: 'Partial Refund', cls: 'rpt-badge-muted' },
 };
+
+function computeReportOrderBalance(o) {
+  if (!o || String(o.status || '').toUpperCase() === 'CANCELLED') return 0;
+  if (o.balanceAmount != null) return Math.max(0, Number(o.balanceAmount) || 0);
+  const net = Math.max(0, (Number(o.totalAmount) || 0) - (Number(o.discountAmount) || 0));
+  return Math.max(0, net - (Number(o.paidAmount) || 0));
+}
 
 const PAYMENT_MODE_META = {
   CASH: { label: 'Cash', icon: 'CASH', color: '#22C55E' },
@@ -47,12 +55,19 @@ function isOperationsManager() {
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Router.protect([ROLES.ADMIN, ROLES.OPERATIONS_MANAGER])) return;
   Sidebar.init({ activePage: 'report' });
+  Sidebar.bindBottomNav(document.getElementById('rptBottomNav'));
   Header.init({ title: 'Reports & Analytics' });
 
   if (isOperationsManager()) {
     // Hide financial filters
-    document.getElementById('paymentStatusFilter')?.closest('.rpt-filter-item')?.style.setProperty('display', 'none');
-    document.getElementById('paymentModeFilter')?.closest('.rpt-filter-item')?.style.setProperty('display', 'none');
+    document.getElementById('paymentStatusFilter')?.closest('.rpt-filter-item')?.style.setProperty('display', 'none', 'important');
+    document.getElementById('paymentModeFilter')?.closest('.rpt-filter-item')?.style.setProperty('display', 'none', 'important');
+
+    // Hide mobile financial tabs
+    const tabsEl = document.getElementById('rptMobileTabs');
+    tabsEl?.querySelector('[data-rpt-tab="revenue"]')?.style.setProperty('display', 'none', 'important');
+    tabsEl?.querySelector('[data-rpt-tab="payment"]')?.style.setProperty('display', 'none', 'important');
+    if (tabsEl) tabsEl.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
 
     // Hide financial stat cards (Total Revenue and Pending Balance)
     document.querySelector('.rpt-stat-green')?.style.setProperty('display', 'none');
@@ -80,7 +95,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const activeStages = StageRegistry.getAll();
     if (activeStages && activeStages.length > 0) {
       stageFilterEl.innerHTML = `
-        <option value="ALL">All Production Stages</option>
+        <option value="ALL">All Stages</option>
         ${activeStages.map(s => `<option value="${s.stageKey}">[${s.icon || s.title.charAt(0)}] ${s.title}</option>`).join('')}
         <option value="COMPLETED">[C] Completed</option>
         <option value="DELIVERED">[D] Delivered</option>
@@ -89,6 +104,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
   await loadAll();
+
+  window.addEventListener('branchChanged', () => {
+    _allOrders = [];
+    loadAll();
+  });
 
   window.addEventListener('themeChanged', () => {
     applyFilters();
@@ -115,7 +135,7 @@ function bindFilterEvents() {
       ...(!isOps ? [
         { key: 'totalAmount', header: 'Total (Rs)', transform: v => Number(v || 0) },
         { key: 'paidAmount', header: 'Collected (Rs)', transform: v => Number(v || 0) },
-        { key: 'balanceAmount', header: 'Balance (Rs)', transform: (_, o) => Math.max(0, Number(o.totalAmount || 0) - Number(o.paidAmount || 0)) },
+        { key: 'balanceAmount', header: 'Balance (Rs)', transform: (_, o) => computeReportOrderBalance(o) },
       ] : []),
       { key: 'status', header: 'Stage / Status', transform: v => StageRegistry.getStageTitle(v) || v || '—' },
       ...(!isOps ? [
@@ -244,11 +264,79 @@ function bindFilterEvents() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeGraphModal();
+    if (e.key === 'Escape') {
+      closeGraphModal();
+      closeDrilldownModal();
+    }
   });
 
-  // Reset Filters Button
+  // Reset Filters Button & Mobile Icon Reset
   document.getElementById('resetFiltersBtn')?.addEventListener('click', resetFilters);
+  document.getElementById('rptMobileFilterResetBtn')?.addEventListener('click', () => {
+    resetFilters();
+    Toast.info('Filters reset to Last 7 Days');
+  });
+
+  // Mobile Breakdown Switcher Tabs (<= 768px)
+  document.querySelectorAll('#rptMobileTabs .rpt-mobile-tab').forEach(tabBtn => {
+    tabBtn.addEventListener('click', () => {
+      const targetTab = tabBtn.dataset.rptTab;
+      document.querySelectorAll('#rptMobileTabs .rpt-mobile-tab').forEach(b => {
+        const isActive = b === tabBtn;
+        b.classList.toggle('active', isActive);
+        b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+      });
+      document.querySelectorAll('.rpt-tab-panel[data-rpt-panel]').forEach(panel => {
+        panel.classList.toggle('is-tab-active', panel.dataset.rptPanel === targetTab);
+      });
+    });
+  });
+
+  // View Order Details Report Toggle (<= 768px)
+  const viewOrdersBtn = document.getElementById('rptViewOrdersToggleBtn');
+  const recentOrdersCard = document.getElementById('recentOrdersCard');
+  if (viewOrdersBtn && recentOrdersCard) {
+    viewOrdersBtn.addEventListener('click', () => {
+      const isOpen = recentOrdersCard.classList.toggle('is-mobile-open');
+      viewOrdersBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      if (isOpen) {
+        recentOrdersCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    });
+  }
+
+  // Interactive Drill-Down & Show-More Delegation
+  ['statusBreakdown', 'stagePipeline', 'paymentBreakdown', 'topCustomers'].forEach(containerId => {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+    container.addEventListener('click', (e) => {
+      const toggleBtn = e.target.closest('.rpt-show-more-btn');
+      if (toggleBtn) {
+        const expanded = container.classList.toggle('is-expanded');
+        const extra = Number(toggleBtn.dataset.extraCount || 0);
+        toggleBtn.innerHTML = expanded
+          ? 'Show less ⌃'
+          : `+ ${extra} more stage${extra === 1 ? '' : 's'} ⌄`;
+        return;
+      }
+
+      const drillRow = e.target.closest('[data-drill-type]');
+      if (drillRow) {
+        openDrilldownModal({
+          type: drillRow.dataset.drillType,
+          value: drillRow.dataset.drillValue || '',
+          label: drillRow.dataset.drillLabel || ''
+        });
+      }
+    });
+  });
+
+  // Drill-Down Modal Closures
+  document.getElementById('rptDrillModalClose')?.addEventListener('click', closeDrilldownModal);
+  document.getElementById('rptDrillModalCloseBtn')?.addEventListener('click', closeDrilldownModal);
+  document.getElementById('rptDrillModalBackdrop')?.addEventListener('click', (e) => {
+    if (e.target.id === 'rptDrillModalBackdrop') closeDrilldownModal();
+  });
 }
 
 function resetFilters() {
@@ -288,6 +376,7 @@ let _lastAnalyticsData = null;
 
 async function loadAll() {
   try {
+    _allOrders = [];
     document.getElementById('reportSubtitle').textContent = 'Refreshing…';
 
     let orders = [], stats = {};
@@ -377,36 +466,28 @@ function renderFromBackendAnalytics(data) {
     `Server-side analytics: ${totalOrders} total matching orders · Updated at ${timeStr}`;
 }
 
-async function runClientSideFilterFallback(stats = {}) {
+function matchesOrderFilters(o, ignoreDate = false) {
   const now = new Date();
   const todayStr = getLocalDateStr(now);
+  const rawDate = o.orderDate || o.createdAt;
+  const orderDateStr = getLocalDateStr(rawDate);
 
-  if (!_allOrders || !_allOrders.length) {
-    try {
-      const ordersResp = await Api.get(`${API.ORDERS}?size=200&sort=id,desc`);
-      _allOrders = (ordersResp?.content || ordersResp?.data?.content || ordersResp?.data || []);
-    } catch (e) { /* ignore fallback errors */ }
-  }
+  if (!ignoreDate) {
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    const yesterdayStr = getLocalDateStr(yesterday);
 
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const yesterdayStr = getLocalDateStr(yesterday);
+    const weekAgo = new Date(now);
+    weekAgo.setDate(now.getDate() - 6);
 
-  const weekAgo = new Date(now);
-  weekAgo.setDate(now.getDate() - 6);
+    const fortnightAgo = new Date(now);
+    fortnightAgo.setDate(now.getDate() - 13);
 
-  const fortnightAgo = new Date(now);
-  fortnightAgo.setDate(now.getDate() - 13);
+    const monthAgo = new Date(now);
+    monthAgo.setDate(now.getDate() - 29);
 
-  const monthAgo = new Date(now);
-  monthAgo.setDate(now.getDate() - 29);
-
-  const quarterAgo = new Date(now);
-  quarterAgo.setDate(now.getDate() - 89);
-
-  _filteredOrders = _allOrders.filter(o => {
-    const rawDate = o.orderDate || o.createdAt;
-    const orderDateStr = getLocalDateStr(rawDate);
+    const quarterAgo = new Date(now);
+    quarterAgo.setDate(now.getDate() - 89);
 
     if (_filters.preset === 'TODAY') {
       if (orderDateStr !== todayStr) return false;
@@ -424,24 +505,37 @@ async function runClientSideFilterFallback(stats = {}) {
       if (_filters.startDate && orderDateStr < _filters.startDate) return false;
       if (_filters.endDate && orderDateStr > _filters.endDate) return false;
     }
+  }
 
-    if (_filters.stage !== 'ALL' && o.status !== _filters.stage) return false;
-    if (_filters.paymentStatus !== 'ALL' && o.paymentStatus !== _filters.paymentStatus) return false;
-    if (_filters.paymentMode !== 'ALL') {
-      const mode = o.paymentMode || o.paymentMethod || 'CASH';
-      if (mode !== _filters.paymentMode) return false;
-    }
+  if (_filters.stage !== 'ALL' && o.status !== _filters.stage) return false;
+  if (_filters.paymentStatus !== 'ALL' && o.paymentStatus !== _filters.paymentStatus) return false;
+  if (_filters.paymentMode !== 'ALL') {
+    const mode = o.paymentMode || o.paymentMethod || 'CASH';
+    if (mode !== _filters.paymentMode) return false;
+  }
 
-    if (_filters.searchQuery) {
-      const q = _filters.searchQuery;
-      const matchNo = (o.orderNumber || '').toLowerCase().includes(q);
-      const matchName = (o.customerName || '').toLowerCase().includes(q);
-      const matchMob = (o.customerMobile || '').toLowerCase().includes(q);
-      if (!matchNo && !matchName && !matchMob) return false;
-    }
+  if (_filters.searchQuery) {
+    const q = _filters.searchQuery;
+    const matchNo = (o.orderNumber || '').toLowerCase().includes(q);
+    const matchName = (o.customerName || '').toLowerCase().includes(q);
+    const matchMob = (o.customerMobile || '').toLowerCase().includes(q);
+    if (!matchNo && !matchName && !matchMob) return false;
+  }
 
-    return true;
-  });
+  return true;
+}
+
+async function runClientSideFilterFallback(stats = {}) {
+  const now = new Date();
+
+  if (!_allOrders || !_allOrders.length) {
+    try {
+      const ordersResp = await Api.get(`${API.ORDERS}?size=200&sort=id,desc`);
+      _allOrders = (ordersResp?.content || ordersResp?.data?.content || ordersResp?.data || []);
+    } catch (e) { /* ignore fallback errors */ }
+  }
+
+  _filteredOrders = _allOrders.filter(o => matchesOrderFilters(o, false));
 
   const isOps = isOperationsManager();
   renderStats(_filteredOrders, stats);
@@ -466,6 +560,19 @@ async function runClientSideFilterFallback(stats = {}) {
 }
 
 /* ── Separate Dedicated Graphs: Income & Orders ─────────────────────── */
+
+function getChartThemeColors() {
+  const theme = typeof document !== 'undefined'
+    ? (document.documentElement.getAttribute('data-theme') || 'light')
+    : 'light';
+  const isDark = theme === 'dark' || theme === 'midnight';
+  return {
+    tick: isDark ? '#94A3B8' : '#64748B',
+    grid: isDark ? 'rgba(255, 255, 255, 0.06)' : 'rgba(148, 163, 184, 0.16)',
+    barLabel: isDark ? '#A5B4FC' : '#4F46E5',
+    yOrderTick: isDark ? '#818CF8' : '#4F46E5'
+  };
+}
 
 let _incomeChart = null;
 let _ordersChart = null;
@@ -610,6 +717,14 @@ function renderIncomeGraph(orders) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      onClick: (event, elements) => {
+        if (!elements || !elements.length) return;
+        const idx = elements[0].index;
+        const isoDate = sortedDates[idx];
+        if (isoDate && isoDate !== 'Unknown') {
+          openDrilldownModal({ type: 'DATE', value: isoDate, label: labels[idx] || isoDate });
+        }
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -626,16 +741,16 @@ function renderIncomeGraph(orders) {
       },
       scales: {
         x: {
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
-          ticks: { color: '#94A3B8', font: { size: 11 } }
+          grid: { color: getChartThemeColors().grid },
+          ticks: { color: getChartThemeColors().tick, font: { size: 10 } }
         },
         y: {
           suggestedMin: 0,
           suggestedMax: yMaxBound,
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
+          grid: { color: getChartThemeColors().grid },
           ticks: {
-            color: '#94A3B8',
-            font: { size: 11 },
+            color: getChartThemeColors().tick,
+            font: { size: 10 },
             callback: (v) => {
               if (v >= 100000) return '₹' + (v / 100000).toFixed(1) + 'L';
               if (v >= 1000) return '₹' + (v / 1000).toFixed(0) + 'K';
@@ -696,8 +811,9 @@ function renderIncomeGraphFromAnalytics(dailyIncome, preset) {
 
   const ctx = canvas.getContext('2d');
   const gradientCollected = ctx.createLinearGradient(0, 0, 0, 240);
-  gradientCollected.addColorStop(0, 'rgba(74, 222, 128, 0.4)');
-  gradientCollected.addColorStop(1, 'rgba(74, 222, 128, 0.0)');
+  gradientCollected.addColorStop(0, 'rgba(34, 197, 94, 0.35)');
+  gradientCollected.addColorStop(1, 'rgba(34, 197, 94, 0.0)');
+  const themeColors = getChartThemeColors();
 
   _incomeChart = new Chart(ctx, {
     type: 'line',
@@ -707,19 +823,27 @@ function renderIncomeGraphFromAnalytics(dailyIncome, preset) {
         {
           label: 'Collected Income (₹)',
           data: collectedData.length ? collectedData : [0],
-          borderColor: '#4ADE80',
+          borderColor: '#22C55E',
           backgroundColor: gradientCollected,
-          borderWidth: 3,
+          borderWidth: 2.5,
           fill: true,
           tension: 0.35,
-          pointRadius: 4,
-          pointBackgroundColor: '#4ADE80'
+          pointRadius: 3.5,
+          pointBackgroundColor: '#22C55E'
         }
       ]
     },
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      onClick: (event, elements) => {
+        if (!elements || !elements.length) return;
+        const idx = elements[0].index;
+        const isoDate = sortedDates[idx];
+        if (isoDate && isoDate !== 'Unknown') {
+          openDrilldownModal({ type: 'DATE', value: isoDate, label: labels[idx] || isoDate });
+        }
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -736,16 +860,16 @@ function renderIncomeGraphFromAnalytics(dailyIncome, preset) {
       },
       scales: {
         x: {
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
-          ticks: { color: '#94A3B8', font: { size: 11 } }
+          grid: { color: themeColors.grid },
+          ticks: { color: themeColors.tick, font: { size: 10 } }
         },
         y: {
           suggestedMin: 0,
           suggestedMax: yMaxBound,
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
+          grid: { color: themeColors.grid },
           ticks: {
-            color: '#94A3B8',
-            font: { size: 11 },
+            color: themeColors.tick,
+            font: { size: 10 },
             callback: (v) => {
               if (v >= 100000) return '₹' + (v / 100000).toFixed(1) + 'L';
               if (v >= 1000) return '₹' + (v / 1000).toFixed(0) + 'K';
@@ -852,6 +976,14 @@ function renderOrdersGraph(orders) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      onClick: (event, elements) => {
+        if (!elements || !elements.length) return;
+        const idx = elements[0].index;
+        const isoDate = sortedDates[idx];
+        if (isoDate && isoDate !== 'Unknown') {
+          openDrilldownModal({ type: 'DATE', value: isoDate, label: labels[idx] || isoDate });
+        }
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -868,16 +1000,16 @@ function renderOrdersGraph(orders) {
       },
       scales: {
         x: {
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
-          ticks: { color: '#94A3B8', font: { size: 11 } }
+          grid: { color: getChartThemeColors().grid },
+          ticks: { color: getChartThemeColors().tick, font: { size: 10 } }
         },
         y: {
           suggestedMin: 0,
           suggestedMax: yMaxBound,
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
+          grid: { color: getChartThemeColors().grid },
           ticks: {
-            color: '#818CF8',
-            font: { size: 11 },
+            color: getChartThemeColors().yOrderTick,
+            font: { size: 10 },
             stepSize: yStepSize,
             precision: 0,
             callback: (v) => v + ' orders'
@@ -938,6 +1070,7 @@ function renderOrdersGraphFromAnalytics(dailyOrders, preset) {
   }
 
   const ctx = canvas.getContext('2d');
+  const themeColors = getChartThemeColors();
 
   _ordersChart = new Chart(ctx, {
     type: 'bar',
@@ -966,7 +1099,7 @@ function renderOrdersGraphFromAnalytics(dailyOrders, preset) {
             const val = dataset.data[index];
             if (val !== undefined && val !== null && val > 0) {
               ctx.save();
-              ctx.fillStyle = '#A5B4FC';
+              ctx.fillStyle = themeColors.barLabel;
               ctx.font = 'bold 11px sans-serif';
               ctx.textAlign = 'center';
               ctx.textBaseline = 'bottom';
@@ -980,6 +1113,14 @@ function renderOrdersGraphFromAnalytics(dailyOrders, preset) {
     options: {
       responsive: true,
       maintainAspectRatio: false,
+      onClick: (event, elements) => {
+        if (!elements || !elements.length) return;
+        const idx = elements[0].index;
+        const isoDate = sortedDates[idx];
+        if (isoDate && isoDate !== 'Unknown') {
+          openDrilldownModal({ type: 'DATE', value: isoDate, label: labels[idx] || isoDate });
+        }
+      },
       plugins: {
         legend: { display: false },
         tooltip: {
@@ -996,16 +1137,16 @@ function renderOrdersGraphFromAnalytics(dailyOrders, preset) {
       },
       scales: {
         x: {
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
-          ticks: { color: '#94A3B8', font: { size: 11 } }
+          grid: { color: themeColors.grid },
+          ticks: { color: themeColors.tick, font: { size: 10 } }
         },
         y: {
           suggestedMin: 0,
           suggestedMax: yMaxBound,
-          grid: { color: 'rgba(255, 255, 255, 0.05)' },
+          grid: { color: themeColors.grid },
           ticks: {
-            color: '#818CF8',
-            font: { size: 11 },
+            color: themeColors.yOrderTick,
+            font: { size: 10 },
             stepSize: yStepSize,
             precision: 0,
             callback: (v) => v + ' orders'
@@ -1324,9 +1465,9 @@ function renderStats(orders, stats) {
   const totalOrders = orders.length;
   const todayOrders = stats.todayOrders ?? countToday(orders);
 
-  const totalRevenue = orders.reduce((s, o) => s + (Number(o.totalAmount) || 0), 0);
+  const totalRevenue = orders.reduce((s, o) => s + (String(o.status || '').toUpperCase() === 'CANCELLED' ? 0 : Math.max(0, (Number(o.totalAmount) || 0) - (Number(o.discountAmount) || 0))), 0);
   const totalCollected = orders.reduce((s, o) => s + (Number(o.paidAmount) || 0), 0);
-  const totalBalance = orders.reduce((s, o) => s + (Number(o.balanceAmount || (o.totalAmount - o.paidAmount)) || 0), 0);
+  const totalBalance = orders.reduce((s, o) => s + computeReportOrderBalance(o), 0);
 
   const delivered = orders.filter(o => o.status === 'DELIVERED').length;
   const completed = orders.filter(o => ['DELIVERED', 'COMPLETED'].includes(o.status)).length;
@@ -1349,73 +1490,56 @@ function renderStats(orders, stats) {
 
 /* ── Order Status Breakdown ──────────────────────────────────────────── */
 
-function renderStatusBreakdown(orders) {
-  const el = document.getElementById('statusBreakdown');
-  if (!orders.length) { el.innerHTML = '<div class="rpt-empty">No orders yet.</div>'; return; }
-
-  const counts = {};
-  orders.forEach(o => { counts[o.status] = (counts[o.status] || 0) + 1; });
-  const max = Math.max(...Object.values(counts));
-
-  const rows = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .map(([status, cnt]) => {
-      const stageMetaMap = StageRegistry.getStageMeta();
-      const meta = stageMetaMap[status] || { label: status, color: '#555' };
-      const pct = max > 0 ? Math.round((cnt / max) * 100) : 0;
-      return `
-        <div class="rpt-status-item">
-          <div class="rpt-status-row">
-            <span class="rpt-status-name">
-              <span class="rpt-status-dot" style="background:${meta.color}"></span>
-              ${meta.label}
-            </span>
-            <span class="rpt-status-count">${cnt}</span>
-          </div>
-          <div class="rpt-status-bar-track">
-            <div class="rpt-status-bar-fill" style="width:${pct}%;background:${meta.color}"></div>
-          </div>
-        </div>`;
-    }).join('');
-
-  el.innerHTML = rows || '<div class="rpt-empty">No data.</div>';
-}
-
-function renderStatusBreakdownFromMap(statusBreakdown) {
+function renderStatusBreakdownEntries(counts) {
   const el = document.getElementById('statusBreakdown');
   if (!el) return;
-
-  const counts = statusBreakdown || {};
-  const entries = Object.entries(counts);
+  const entries = Object.entries(counts || {});
   if (!entries.length) {
+    el.classList.remove('rpt-collapsible', 'is-expanded');
     el.innerHTML = '<div class="rpt-empty">No orders yet.</div>';
     return;
   }
 
-  const max = Math.max(...Object.values(counts));
+  const max = Math.max(1, ...entries.map(([, c]) => Number(c) || 0));
+  const stageMetaMap = StageRegistry.getStageMeta();
+  const sorted = entries.sort((a, b) => b[1] - a[1]);
 
-  const rows = entries
-    .sort((a, b) => b[1] - a[1])
-    .map(([status, cnt]) => {
-      const stageMetaMap = StageRegistry.getStageMeta();
-      const meta = stageMetaMap[status] || { label: status, color: '#555' };
-      const pct = max > 0 ? Math.round((cnt / max) * 100) : 0;
-      return `
-        <div class="rpt-status-item">
-          <div class="rpt-status-row">
-            <span class="rpt-status-name">
-              <span class="rpt-status-dot" style="background:${meta.color}"></span>
-              ${meta.label}
-            </span>
-            <span class="rpt-status-count">${cnt}</span>
-          </div>
-          <div class="rpt-status-bar-track">
-            <div class="rpt-status-bar-fill" style="width:${pct}%;background:${meta.color}"></div>
-          </div>
-        </div>`;
-    }).join('');
+  const rows = sorted.map(([status, cnt]) => {
+    const meta = stageMetaMap[status] || { label: status, color: '#555' };
+    const pct = max > 0 ? Math.round((cnt / max) * 100) : 0;
+    const safeLabel = Utils.escapeHtml(meta.label);
+    return `
+      <div class="rpt-status-item rpt-collapsible-item rpt-drill-row" data-drill-type="STAGE" data-drill-value="${Utils.escapeHtml(status)}" data-drill-label="${safeLabel}" title="Tap to view orders in ${safeLabel}">
+        <div class="rpt-status-row">
+          <span class="rpt-status-name">
+            <span class="rpt-status-dot" style="background:${meta.color}"></span>
+            ${safeLabel}
+          </span>
+          <span class="rpt-status-count">${cnt}</span>
+        </div>
+        <div class="rpt-status-bar-track">
+          <div class="rpt-status-bar-fill" style="width:${pct}%;background:${meta.color}"></div>
+        </div>
+      </div>`;
+  }).join('');
 
-  el.innerHTML = rows || '<div class="rpt-empty">No data.</div>';
+  el.classList.add('rpt-collapsible');
+  el.classList.remove('is-expanded');
+  const extraCount = Math.max(0, sorted.length - 5);
+  const moreBtn = extraCount > 0
+    ? `<button type="button" class="rpt-show-more-btn" data-extra-count="${extraCount}">+ ${extraCount} more stage${extraCount === 1 ? '' : 's'} ⌄</button>`
+    : '';
+  el.innerHTML = rows + moreBtn;
+}
+
+function renderStatusBreakdown(orders) {
+  const counts = {};
+  orders.forEach(o => { counts[o.status] = (counts[o.status] || 0) + 1; });
+  renderStatusBreakdownEntries(counts);
+}
+
+function renderStatusBreakdownFromMap(statusBreakdown) {
+  renderStatusBreakdownEntries(statusBreakdown || {});
 }
 
 /* ── Revenue Summary ─────────────────────────────────────────────────── */
@@ -1525,31 +1649,22 @@ function renderRevenueSummaryFromAggregates(total, collected, balance, paidFull,
 
 /* ── Stage Pipeline ──────────────────────────────────────────────────── */
 
-function renderStagePipeline(orders) {
+function renderStagePipelineEntries(counts) {
   const el = document.getElementById('stagePipeline');
   if (!el) return;
 
   const stageMetaMap = StageRegistry.getStageMeta();
   const stagesList = StageRegistry.getAll();
-
-  const counts = {};
-  orders.forEach(o => {
-    if (o.status) {
-      counts[o.status] = (counts[o.status] || 0) + 1;
-    }
-  });
-
-  const max = Math.max(1, ...Object.values(counts));
+  const max = Math.max(1, ...Object.values(counts || {}));
 
   const rows = stagesList.map(s => {
     const meta = stageMetaMap[s.stageKey] || { label: s.title, color: s.color || '#555' };
-    const cnt = counts[s.stageKey] || 0;
+    const cnt = (counts && counts[s.stageKey]) || 0;
     const pct = Math.round((cnt / max) * 100);
+    const safeLabel = Utils.escapeHtml(meta.label);
     return `
-      <div class="rpt-stage-item">
-        <div class="rpt-stage-label">
-          ${meta.label}
-        </div>
+      <div class="rpt-stage-item rpt-collapsible-item rpt-drill-row" data-drill-type="STAGE" data-drill-value="${Utils.escapeHtml(s.stageKey)}" data-drill-label="${safeLabel}" title="Tap to view orders in ${safeLabel}">
+        <div class="rpt-stage-label">${safeLabel}</div>
         <div class="rpt-stage-track">
           <div class="rpt-stage-fill" style="width:${pct}%;background:${meta.color}"></div>
         </div>
@@ -1557,146 +1672,95 @@ function renderStagePipeline(orders) {
       </div>`;
   }).join('');
 
-  el.innerHTML = rows || '<div class="rpt-empty">No pipeline data.</div>';
+  if (!rows) {
+    el.classList.remove('rpt-collapsible', 'is-expanded');
+    el.innerHTML = '<div class="rpt-empty">No pipeline data.</div>';
+    return;
+  }
+
+  el.classList.add('rpt-collapsible');
+  el.classList.remove('is-expanded');
+  const extraCount = Math.max(0, stagesList.length - 5);
+  const moreBtn = extraCount > 0
+    ? `<button type="button" class="rpt-show-more-btn" data-extra-count="${extraCount}">+ ${extraCount} more stage${extraCount === 1 ? '' : 's'} ⌄</button>`
+    : '';
+  el.innerHTML = rows + moreBtn;
+}
+
+function renderStagePipeline(orders) {
+  const counts = {};
+  orders.forEach(o => {
+    if (o.status) counts[o.status] = (counts[o.status] || 0) + 1;
+  });
+  renderStagePipelineEntries(counts);
 }
 
 function renderStagePipelineFromMap(statusBreakdown) {
-  const el = document.getElementById('stagePipeline');
-  if (!el) return;
-
-  const stageMetaMap = StageRegistry.getStageMeta();
-  const stagesList = StageRegistry.getAll();
-  const counts = statusBreakdown || {};
-
-  const max = Math.max(1, ...Object.values(counts));
-
-  const rows = stagesList.map(s => {
-    const meta = stageMetaMap[s.stageKey] || { label: s.title, color: s.color || '#555' };
-    const cnt = counts[s.stageKey] || 0;
-    const pct = Math.round((cnt / max) * 100);
-    return `
-      <div class="rpt-stage-item">
-        <div class="rpt-stage-label">
-          ${meta.label}
-        </div>
-        <div class="rpt-stage-track">
-          <div class="rpt-stage-fill" style="width:${pct}%;background:${meta.color}"></div>
-        </div>
-        <div class="rpt-stage-count">${cnt}</div>
-      </div>`;
-  }).join('');
-
-  el.innerHTML = rows || '<div class="rpt-empty">No pipeline data.</div>';
+  renderStagePipelineEntries(statusBreakdown || {});
 }
 
 /* ── Payment Mode Breakdown ──────────────────────────────────────────── */
 
-function renderPaymentBreakdown(orders) {
+function renderPaymentBreakdownEntries(entries) {
   const el = document.getElementById('paymentBreakdown');
+  if (!el) return;
+  if (!entries.length) {
+    el.innerHTML = '<div class="rpt-empty">No payment data yet.</div>';
+    return;
+  }
 
+  const total = entries.reduce((s, [, cnt]) => s + (Number(cnt) || 0), 0);
+  el.innerHTML = entries
+    .sort((a, b) => b[1] - a[1])
+    .map(([mode, cnt]) => {
+      const meta = PAYMENT_MODE_META[mode] || { label: mode, icon: '💳', color: '#888' };
+      const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+      const safeLabel = Utils.escapeHtml(meta.label);
+      return `
+        <div class="rpt-pay-item rpt-drill-row" data-drill-type="PAYMENT_MODE" data-drill-value="${Utils.escapeHtml(mode)}" data-drill-label="${safeLabel}" title="Tap to view ${safeLabel} orders">
+          <div class="rpt-pay-icon">${meta.icon}</div>
+          <div class="rpt-pay-info">
+            <div class="rpt-pay-name">${safeLabel}</div>
+            <div class="rpt-pay-bar-wrap">
+              <div class="rpt-pay-bar">
+                <div class="rpt-pay-fill" style="width:${pct}%;background:${meta.color}"></div>
+              </div>
+              <span class="rpt-pay-pct">${pct}%</span>
+            </div>
+          </div>
+          <div class="rpt-pay-count">${cnt}</div>
+        </div>`;
+    }).join('');
+}
+
+function renderPaymentBreakdown(orders) {
   const paid = orders.filter(o => o.paymentStatus === 'PAID' || o.paymentStatus === 'PARTIAL');
   const counts = {};
   paid.forEach(o => {
     const mode = o.paymentMode || o.paymentMethod || 'CASH';
     counts[mode] = (counts[mode] || 0) + 1;
   });
-
-  if (!Object.keys(counts).length) {
-    el.innerHTML = '<div class="rpt-empty">No payment data yet.</div>';
-    return;
-  }
-
-  const total = paid.length;
-  const max = Math.max(1, ...Object.values(counts));
-
-  const rows = Object.entries(counts)
-    .sort((a, b) => b[1] - a[1])
-    .map(([mode, cnt]) => {
-      const meta = PAYMENT_MODE_META[mode] || { label: mode, icon: '💳', color: '#888' };
-      const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
-      return `
-        <div class="rpt-pay-item">
-          <div class="rpt-pay-icon">${meta.icon}</div>
-          <div class="rpt-pay-info">
-            <div class="rpt-pay-name">${meta.label}</div>
-            <div class="rpt-pay-bar-wrap">
-              <div class="rpt-pay-bar">
-                <div class="rpt-pay-fill" style="width:${pct}%;background:${meta.color}"></div>
-              </div>
-              <span class="rpt-pay-pct">${pct}%</span>
-            </div>
-          </div>
-          <div class="rpt-pay-count">${cnt}</div>
-        </div>`;
-    }).join('');
-
-  el.innerHTML = rows;
+  renderPaymentBreakdownEntries(Object.entries(counts));
 }
 
 function renderPaymentBreakdownFromMap(paymentBreakdown) {
-  const el = document.getElementById('paymentBreakdown');
-  if (!el) return;
-
-  const map = paymentBreakdown || {};
-  const entries = Object.entries(map);
-
-  if (!entries.length) {
-    el.innerHTML = '<div class="rpt-empty">No payment data yet.</div>';
-    return;
-  }
-
-  const total = entries.reduce((s, [, details]) => s + (Number(details?.count !== undefined ? details.count : details) || 0), 0);
-
-  const rows = entries
-    .sort((a, b) => (Number(b[1]?.count !== undefined ? b[1].count : b[1]) || 0) - (Number(a[1]?.count !== undefined ? a[1].count : a[1]) || 0))
-    .map(([mode, details]) => {
-      const cnt = Number(details?.count !== undefined ? details.count : details) || 0;
-      const meta = PAYMENT_MODE_META[mode] || { label: mode, icon: '💳', color: '#888' };
-      const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
-      return `
-        <div class="rpt-pay-item">
-          <div class="rpt-pay-icon">${meta.icon}</div>
-          <div class="rpt-pay-info">
-            <div class="rpt-pay-name">${meta.label}</div>
-            <div class="rpt-pay-bar-wrap">
-              <div class="rpt-pay-bar">
-                <div class="rpt-pay-fill" style="width:${pct}%;background:${meta.color}"></div>
-              </div>
-              <span class="rpt-pay-pct">${pct}%</span>
-            </div>
-          </div>
-          <div class="rpt-pay-count">${cnt}</div>
-        </div>`;
-    }).join('');
-
-  el.innerHTML = rows;
+  const entries = Object.entries(paymentBreakdown || {}).map(([mode, details]) => [
+    mode,
+    Number(details?.count !== undefined ? details.count : details) || 0
+  ]).filter(([, cnt]) => cnt > 0);
+  renderPaymentBreakdownEntries(entries);
 }
 
 /* ── Top Customers ───────────────────────────────────────────────────── */
 
 function renderTopCustomers(orders) {
-  const el = document.getElementById('topCustomers');
-  if (!orders.length) { el.innerHTML = '<div class="rpt-empty">No customer data.</div>'; return; }
-
   const map = {};
   orders.forEach(o => {
     const key = o.customerMobile || o.customerName || 'Unknown';
-    if (!map[key]) map[key] = { name: o.customerName || key, count: 0 };
+    if (!map[key]) map[key] = { name: o.customerName || key, mobile: o.customerMobile || '', count: 0 };
     map[key].count++;
   });
-
-  const top = Object.values(map)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 8);
-
-  el.innerHTML = top.map((c, i) => `
-    <div class="rpt-top-item">
-      <div class="rpt-top-rank">${i + 1}</div>
-      <div class="rpt-top-avatar">${initials(c.name)}</div>
-      <div class="rpt-top-name">${c.name}</div>
-      <div class="rpt-top-badge">${c.count} order${c.count !== 1 ? 's' : ''}</div>
-    </div>
-  `).join('');
+  renderTopCustomersFromList(Object.values(map).sort((a, b) => b.count - a.count).slice(0, 8));
 }
 
 function renderTopCustomersFromList(topCustomers) {
@@ -1709,14 +1773,17 @@ function renderTopCustomersFromList(topCustomers) {
     return;
   }
 
-  el.innerHTML = list.slice(0, 8).map((c, i) => `
-    <div class="rpt-top-item">
-      <div class="rpt-top-rank">${i + 1}</div>
-      <div class="rpt-top-avatar">${Utils.escapeHtml(initials(c.name || c.mobile || 'Customer'))}</div>
-      <div class="rpt-top-name">${Utils.escapeHtml(c.name || c.mobile || '—')}</div>
-      <div class="rpt-top-badge">${c.count} order${c.count !== 1 ? 's' : ''}</div>
-    </div>
-  `).join('');
+  el.innerHTML = list.slice(0, 8).map((c, i) => {
+    const displayName = c.name || c.mobile || '—';
+    const matchVal = c.mobile || c.name || '';
+    return `
+      <div class="rpt-top-item rpt-drill-row" data-drill-type="CUSTOMER" data-drill-value="${Utils.escapeHtml(matchVal)}" data-drill-label="${Utils.escapeHtml(displayName)}" title="Tap to view orders for ${Utils.escapeHtml(displayName)}">
+        <div class="rpt-top-rank">${i + 1}</div>
+        <div class="rpt-top-avatar">${Utils.escapeHtml(initials(displayName))}</div>
+        <div class="rpt-top-name">${Utils.escapeHtml(displayName)}</div>
+        <div class="rpt-top-badge">${c.count} order${c.count !== 1 ? 's' : ''}</div>
+      </div>`;
+  }).join('');
 }
 
 /* ── Recent Orders Table ─────────────────────────────────────────────── */
@@ -1734,7 +1801,7 @@ function renderTable(orders) {
 
   tbody.innerHTML = list.map((o, i) => {
     const payMeta = PAYMENT_STATUS_META[o.paymentStatus] || { label: o.paymentStatus, cls: 'rpt-badge-muted' };
-    const balance = Number(o.balanceAmount) || Math.max(0, Number(o.totalAmount) - Number(o.paidAmount));
+    const balance = computeReportOrderBalance(o);
 
     return `<tr>
       <td style="color:var(--text-muted)">${i + 1}</td>
@@ -1780,4 +1847,117 @@ function initials(name) {
 function countToday(orders) {
   const today = new Date().toISOString().slice(0, 10);
   return orders.filter(o => (o.createdAt || o.orderDate || '').startsWith(today)).length;
+}
+
+/* ── Interactive Drill-Down Filtered Orders Modal ────────────────────── */
+
+function closeDrilldownModal() {
+  const backdrop = document.getElementById('rptDrillModalBackdrop');
+  if (backdrop) backdrop.classList.add('hidden');
+}
+
+async function openDrilldownModal({ type, value, label }) {
+  const backdrop = document.getElementById('rptDrillModalBackdrop');
+  const titleEl = document.getElementById('rptDrillModalTitle');
+  const subEl = document.getElementById('rptDrillModalSub');
+  const bodyEl = document.getElementById('rptDrillModalBody');
+  const ordersLink = document.getElementById('rptDrillOrdersLink');
+  if (!backdrop || !bodyEl) return;
+
+  const branchLabel = (typeof Storage !== 'undefined' && typeof Storage.getActiveBranchName === 'function')
+    ? Storage.getActiveBranchName()
+    : 'Active Branch';
+  const presetMap = {
+    WEEK: 'Last 7 Days',
+    TODAY: 'Today',
+    YESTERDAY: 'Yesterday',
+    '14DAYS': 'Last 14 Days',
+    MONTH: 'Last 30 Days',
+    '90DAYS': 'Last 90 Days',
+    ALL: 'All Time',
+    CUSTOM: 'Custom Range'
+  };
+  const rangeLabel = presetMap[_filters.preset] || 'Selected Range';
+
+  if (titleEl) {
+    const titlePrefix = type === 'STAGE' ? 'Stage Orders'
+      : type === 'PAYMENT_MODE' ? 'Payment Mode Orders'
+      : type === 'CUSTOMER' ? 'Customer Orders'
+      : 'Daily Orders';
+    titleEl.textContent = `${titlePrefix}: ${label || value}`;
+  }
+  if (subEl) subEl.textContent = `${rangeLabel} • ${branchLabel}`;
+  if (ordersLink) {
+    const qs = new URLSearchParams();
+    if (type === 'STAGE' && value) qs.set('status', value);
+    if (type === 'CUSTOMER' && value) qs.set('search', value);
+    ordersLink.href = qs.toString() ? `../order/order.html?${qs.toString()}` : '../order/order.html';
+  }
+
+  bodyEl.innerHTML = '<div class="rpt-loading" style="padding:24px;">Loading matching orders…</div>';
+  backdrop.classList.remove('hidden');
+
+  if (!_allOrders || !_allOrders.length) {
+    try {
+      const ordersResp = await Api.get(`${API.ORDERS}?size=500&sort=id,desc`);
+      _allOrders = (ordersResp?.content || ordersResp?.data?.content || ordersResp?.data || []);
+    } catch (e) {
+      _allOrders = _filteredOrders || [];
+    }
+  }
+
+  const targetValUpper = String(value || '').toUpperCase();
+  const targetValLower = String(value || '').toLowerCase();
+  const matching = _allOrders.filter(o => {
+    if (!matchesOrderFilters(o, type === 'DATE')) return false;
+    if (type === 'STAGE') {
+      return String(o.status || '').toUpperCase() === targetValUpper;
+    }
+    if (type === 'PAYMENT_MODE') {
+      const paid = o.paymentStatus === 'PAID' || o.paymentStatus === 'PARTIAL';
+      const mode = String(o.paymentMode || o.paymentMethod || 'CASH').toUpperCase();
+      return paid && mode === targetValUpper;
+    }
+    if (type === 'CUSTOMER') {
+      const mob = String(o.customerMobile || '').toLowerCase();
+      const name = String(o.customerName || '').toLowerCase();
+      return (mob && mob === targetValLower) || (name && name === targetValLower);
+    }
+    if (type === 'DATE') {
+      const oDate = getLocalDateStr(o.orderDate || o.createdAt);
+      return oDate === value;
+    }
+    return true;
+  });
+
+  const isOps = isOperationsManager();
+  if (!matching.length) {
+    bodyEl.innerHTML = '<div class="rpt-empty" style="padding:24px;">No orders match this selection within the active date range and branch.</div>';
+    return;
+  }
+
+  if (subEl) {
+    subEl.textContent = `${matching.length} matching order${matching.length === 1 ? '' : 's'} • ${rangeLabel} • ${branchLabel}`;
+  }
+
+  bodyEl.innerHTML = `<div class="rpt-drill-list">${matching.map(o => {
+    const balance = computeReportOrderBalance(o);
+    return `
+      <div class="rpt-drill-item">
+        <div class="rpt-drill-item-main">
+          <div class="rpt-drill-item-no">${Utils.escapeHtml(o.orderNumber || `#${o.id}`)}</div>
+          <div class="rpt-drill-item-cust">${Utils.escapeHtml(o.customerName || '—')}</div>
+          <div style="margin-top:4px;">${StageRegistry.getBadgeHtml(o.status)}</div>
+        </div>
+        ${!isOps ? `
+          <div class="rpt-drill-item-meta">
+            <div class="rpt-drill-item-amt">${fmtRupee(o.totalAmount)}</div>
+            <div style="font-size:11px; color:${balance > 0 ? '#d97706' : '#059669'}; margin-top:2px;">
+              ${balance > 0 ? `Bal: ${fmtRupee(balance)}` : 'Paid'}
+            </div>
+          </div>
+        ` : ''}
+      </div>
+    `;
+  }).join('')}</div>`;
 }

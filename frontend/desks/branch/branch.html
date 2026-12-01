@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../../css/utilities.css">
   <link rel="stylesheet" href="branch.css">
 </head>
-<body>
+<body class="has-bottom-nav brn-page">
 
   <div class="app-layout" id="app">
 
@@ -39,54 +39,117 @@
         <div class="content-inner">
 
           <!-- Page Header -->
-          <div class="page-header">
+          <div class="page-header brn-page-header">
             <div class="page-header-left">
-              <div style="display:flex; align-items:center; gap:10px;">
-                <h1 class="page-title">Company Branches & Locations</h1>
-                <span class="badge badge-primary" id="branchCountBadge" style="font-size:11px;">2 Branches</span>
+              <div class="brn-title-row" style="display:flex; align-items:center; flex-wrap:wrap; gap:10px;">
+                <h1 class="page-title">Company Branches &amp; Locations</h1>
+                <span class="badge badge-primary brn-desktop-count-badge" id="branchCountBadgeDesktop" style="display:none;"></span>
               </div>
-              <p class="page-subtitle">Configure branch locations, staff allocation, and isolated branch workflows</p>
+              <p class="page-subtitle">
+                <span class="brn-desktop-only">Configure branch locations, staff allocation, and isolated branch workflows</span>
+                <span class="brn-mobile-only">Configure branch locations, staff allocation &amp; workflows</span>
+              </p>
             </div>
 
-            <div class="page-header-right flex items-center gap-3">
-              <button class="btn btn-ghost btn-icon" id="refreshBranchesBtn" title="Reload branches list">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
-                </svg>
-              </button>
-              <button class="btn btn-excel" id="exportBranchesExcelBtn" title="Export Branches to Excel (.xlsx)" style="gap:6px;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                  <line x1="8" y1="13" x2="16" y2="13"></line>
-                  <line x1="8" y1="17" x2="16" y2="17"></line>
-                  <polyline points="10 9 9 9 8 9"></polyline>
-                </svg>
-                <span>Export Excel</span>
-              </button>
-              <button class="btn btn-primary" id="addNewBranchBtn">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <line x1="12" y1="5" x2="12" y2="19"></line>
-                  <line x1="5" y1="12" x2="19" y2="12"></line>
-                </svg>
-                <span>Add New Branch</span>
-              </button>
+            <div class="page-header-right brn-header-actions flex items-center flex-wrap gap-3">
+              <span class="badge badge-primary brn-count-badge" id="branchCountBadge" style="font-size:11px;">0 Branches</span>
+              <div class="brn-header-btns">
+                <button class="btn btn-ghost btn-icon brn-refresh-btn" id="refreshBranchesBtn" title="Reload branches list">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
+                  </svg>
+                </button>
+                <button class="btn btn-excel brn-excel-btn" id="exportBranchesExcelBtn" title="Export Branches to Excel (.xlsx)" style="gap:6px;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                    <line x1="8" y1="17" x2="16" y2="17"></line>
+                    <polyline points="10 9 9 9 8 9"></polyline>
+                  </svg>
+                  <span>Export Excel</span>
+                </button>
+                <button class="btn btn-primary brn-add-btn" id="addNewBranchBtn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                  </svg>
+                  <span>Add New Branch</span>
+                </button>
+              </div>
             </div>
           </div>
 
           <!-- Management Navigation Tabs -->
-          <div style="display:flex; gap:16px; border-bottom:1px solid var(--border-color, #27272a); margin-bottom:20px;">
-            <a href="../employee/employee.html" style="padding:10px 16px; font-size:14px; font-weight:500; color:var(--text-muted); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-              👥 Employees Directory
+          <div class="mgmt-tabs-bar brn-nav-grid">
+            <a href="../employee/employee.html" class="brn-nav-card">
+              <span class="brn-nav-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+              </span>
+              <span class="brn-nav-text">
+                <span class="brn-nav-title">
+                  <span class="brn-desktop-only">👥 Employees Directory</span>
+                  <span class="brn-mobile-only">Employees Directory</span>
+                </span>
+                <span class="brn-nav-sub">Staff &amp; employee details</span>
+              </span>
             </a>
-            <a href="../user/user.html" style="padding:10px 16px; font-size:14px; font-weight:500; color:var(--text-muted); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-              🔑 System Users & Logins
+            <a href="../user/user.html" class="brn-nav-card">
+              <span class="brn-nav-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+              </span>
+              <span class="brn-nav-text">
+                <span class="brn-nav-title">
+                  <span class="brn-desktop-only">🔑 System Users &amp; Logins</span>
+                  <span class="brn-mobile-only">System Users &amp; Logins</span>
+                </span>
+                <span class="brn-nav-sub">Dashboard user accounts</span>
+              </span>
             </a>
-            <a href="../stage/stage.html" style="padding:10px 16px; font-size:14px; font-weight:500; color:var(--text-muted); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-              🧵 Worker Categories & Stages
+            <a href="../stage/stage.html" class="brn-nav-card">
+              <span class="brn-nav-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                  <polyline points="2 17 12 22 22 17"></polyline>
+                  <polyline points="2 12 12 17 22 12"></polyline>
+                </svg>
+              </span>
+              <span class="brn-nav-text">
+                <span class="brn-nav-title">
+                  <span class="brn-desktop-only">🧵 Worker Categories &amp; Stages</span>
+                  <span class="brn-mobile-only">Worker Categories</span>
+                </span>
+                <span class="brn-nav-sub">Production workflow setup</span>
+              </span>
             </a>
-            <a href="../branch/branch.html" style="padding:10px 16px; font-size:14px; font-weight:600; color:var(--color-primary, #6366f1); border-bottom:2px solid var(--color-primary, #6366f1); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-              🏢 Company Branches
+            <a href="../branch/branch.html" class="brn-nav-card is-active">
+              <span class="brn-nav-icon brn-nav-icon--primary" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 21h18"></path>
+                  <path d="M5 21V7l8-4v18"></path>
+                  <path d="M19 21V11l-6-4"></path>
+                  <path d="M9 9v.01"></path>
+                  <path d="M9 12v.01"></path>
+                  <path d="M9 15v.01"></path>
+                  <path d="M9 18v.01"></path>
+                </svg>
+              </span>
+              <span class="brn-nav-text">
+                <span class="brn-nav-title">
+                  <span class="brn-desktop-only">🏢 Company Branches</span>
+                  <span class="brn-mobile-only">Company Branches</span>
+                </span>
+                <span class="brn-nav-sub">Branch locations &amp; staff</span>
+              </span>
             </a>
             <!-- Hidden: Historical Data Migration & OCR (files preserved under /desks/migration/)
             <a href="../migration/migration.html" style="padding:10px 16px; font-size:14px; font-weight:500; color:var(--text-muted); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
@@ -96,22 +159,60 @@
           </div>
 
           <!-- Controls / Filter bar -->
-          <div class="card mb-6">
+          <div class="card mb-6 brn-controls-card">
             <div class="branch-controls-bar">
               <!-- Search bar -->
-              <div class="search-bar" style="width: 360px; max-width: 100%;">
+              <div class="search-bar brn-search-bar" style="width: 360px; max-width: 100%;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="11" cy="11" r="8"></circle>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                <input type="text" id="branchSearchInput" class="search-input" placeholder="Search branch by name, code, city..." autocomplete="off">
+                <input type="search" id="branchSearchInput" name="brnFilterQuery" class="search-input" placeholder="Search branch by name, code, city..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">
+              </div>
+
+              <button type="button" class="brn-mobile-filter-btn" id="brnMobileFilterBtn" title="Toggle branch status filters" aria-label="Toggle branch status filters">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" y1="21" x2="4" y2="14"></line>
+                  <line x1="4" y1="10" x2="4" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12" y2="3"></line>
+                  <line x1="20" y1="21" x2="20" y2="16"></line>
+                  <line x1="20" y1="12" x2="20" y2="3"></line>
+                  <line x1="1" y1="14" x2="7" y2="14"></line>
+                  <line x1="9" y1="8" x2="15" y2="8"></line>
+                  <line x1="17" y1="16" x2="23" y2="16"></line>
+                </svg>
+              </button>
+
+              <div class="brn-mobile-filter-panel hidden" id="brnMobileFilterPanel">
+                <select id="branchStatusFilter" class="form-control brn-status-select" aria-label="Filter branches by status">
+                  <option value="ALL">All Status</option>
+                  <option value="ACTIVE">Active Branches Only</option>
+                  <option value="INACTIVE">Inactive Branches Only</option>
+                </select>
+              </div>
+
+              <div class="branch-context-controls">
+                <span class="badge badge-primary hidden" id="singleBranchInfoPill" style="font-size:11px; padding:6px 10px;">
+                  Single Branch Mode — Auto-selected
+                </span>
+                <button type="button" class="btn btn-outline btn-sm hidden" id="switchToAllBranchesBtn" title="Switch Global Admin context back to All Branches (Consolidated)">
+                  🌐 View All Branches
+                </button>
               </div>
             </div>
           </div>
 
+          <div class="brn-mobile-count-line" id="brnMobileCountLine">
+            <strong>0</strong> Branches Found
+          </div>
+
+          <!-- Mobile Branch Profile Cards (<= 768px) -->
+          <div class="brn-mobile-cards" id="branchMobileCards"></div>
+
           <!-- Branches Table Container -->
-          <div class="card" style="overflow: hidden;">
-            <div class="table-responsive">
+          <div class="card brn-table-card" style="overflow: hidden;">
+            <div class="table-wrapper" style="border:none;border-radius:0;">
               <table class="table" id="branchesTable">
                 <thead>
                   <tr>
@@ -120,7 +221,7 @@
                     <th>CONTACT & GSTIN</th>
                     <th style="width: 120px; text-align: center;">WORKFORCE</th>
                     <th style="width: 120px; text-align: center;">ORDERS</th>
-                    <th style="width: 180px; text-align: right; padding-right: 20px;">ACTION</th>
+                    <th style="width: 230px; text-align: right; padding-right: 20px;">ACTION</th>
                   </tr>
                 </thead>
                 <tbody id="branchesTableBody">
@@ -135,7 +236,7 @@
 
             <!-- Table Footer -->
             <div class="card-footer flex items-center justify-between text-sm text-muted" id="tableFooter">
-              <span id="totalCountText">Total 2 company branches</span>
+              <span id="totalCountText">Loading company branches...</span>
             </div>
           </div>
 
@@ -159,32 +260,40 @@
         <input type="hidden" id="editBranchId" value="">
         <div class="modal-body space-y-4">
 
-          <div class="grid grid-2 gap-4">
-            <div class="form-group">
-              <label class="form-label" for="branchCodeInput">Branch Code <span class="required">*</span></label>
-              <input type="text" id="branchCodeInput" class="form-control" placeholder="e.g. BR-003" required maxlength="20" style="text-transform: uppercase;">
+          <!-- Section 1: Branch Details -->
+          <div class="brn-modal-section">
+            <div class="brn-modal-section-title">1. Branch Details</div>
+            <div class="grid grid-2 gap-4">
+              <div class="form-group">
+                <label class="form-label" for="branchCodeInput">Branch Code <span class="required">*</span></label>
+                <input type="text" id="branchCodeInput" class="form-control" placeholder="e.g. BR-003" required maxlength="20" style="text-transform: uppercase;">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="branchNameInput">Branch Name <span class="required">*</span></label>
+                <input type="text" id="branchNameInput" class="form-control" placeholder="e.g. Ritham Designs — Central Branch" required maxlength="100">
+              </div>
+            </div>
+          </div>
+
+          <!-- Section 2: Address & Contact -->
+          <div class="brn-modal-section">
+            <div class="brn-modal-section-title">2. Address &amp; Contact</div>
+            <div class="grid grid-2 gap-4 mb-3">
+              <div class="form-group">
+                <label class="form-label" for="branchCityInput">City / Region</label>
+                <input type="text" id="branchCityInput" class="form-control" placeholder="e.g. Madurai" maxlength="50">
+              </div>
+
+              <div class="form-group">
+                <label class="form-label" for="branchPhoneInput">Phone Number</label>
+                <input type="text" id="branchPhoneInput" class="form-control" placeholder="e.g. 9876543210" maxlength="20">
+              </div>
             </div>
 
-            <div class="form-group">
-              <label class="form-label" for="branchCityInput">City / Region</label>
-              <input type="text" id="branchCityInput" class="form-control" placeholder="e.g. Madurai" maxlength="50">
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="branchNameInput">Branch Name <span class="required">*</span></label>
-            <input type="text" id="branchNameInput" class="form-control" placeholder="e.g. Ritham Designs — Central Branch" required maxlength="100">
-          </div>
-
-          <div class="form-group">
-            <label class="form-label" for="branchAddressInput">Full Address</label>
-            <input type="text" id="branchAddressInput" class="form-control" placeholder="e.g. 15 North Veli Street, Madurai - 625001" maxlength="255">
-          </div>
-
-          <div class="grid grid-2 gap-4">
-            <div class="form-group">
-              <label class="form-label" for="branchPhoneInput">Phone Number</label>
-              <input type="text" id="branchPhoneInput" class="form-control" placeholder="e.g. 9876543210" maxlength="20">
+            <div class="form-group mb-3">
+              <label class="form-label" for="branchAddressInput">Full Address</label>
+              <input type="text" id="branchAddressInput" class="form-control" placeholder="e.g. 15 North Veli Street, Madurai - 625001" maxlength="255">
             </div>
 
             <div class="form-group">
@@ -193,9 +302,26 @@
             </div>
           </div>
 
-          <div class="form-group">
-            <label class="form-label" for="branchGstInput">GSTIN / Tax Number</label>
-            <input type="text" id="branchGstInput" class="form-control" placeholder="e.g. 33AAAAA0000A1Z7" maxlength="30" style="text-transform: uppercase;">
+          <!-- Section 3: GST Information -->
+          <div class="brn-modal-section">
+            <div class="brn-modal-section-title">3. GST &amp; Tax Information</div>
+            <div class="form-group">
+              <label class="form-label" for="branchGstInput">GSTIN / Tax Number</label>
+              <input type="text" id="branchGstInput" class="form-control" placeholder="e.g. 33AAAAA0000A1Z7" maxlength="30" style="text-transform: uppercase;">
+            </div>
+          </div>
+
+          <!-- Section 4: Staff Allocation, Login Permissions & Order Scope -->
+          <div class="brn-modal-section brn-modal-section--info">
+            <div class="brn-modal-section-title">4. Workforce, Logins &amp; Isolated Order Workflow</div>
+            <p class="brn-modal-info-text">
+              Each branch maintains independent employees, login accounts, and branch-scoped orders, while System Administrators can toggle consolidated ERP reports across all branches.
+            </p>
+            <div class="brn-modal-quick-links">
+              <a href="../employee/employee.html" class="btn btn-ghost btn-xs">Manage Staff Allocation</a>
+              <a href="../user/user.html" class="btn btn-ghost btn-xs">Configure Login Permissions</a>
+              <a href="../report/report.html" class="btn btn-ghost btn-xs">Consolidated Reports</a>
+            </div>
           </div>
 
         </div>
@@ -205,6 +331,29 @@
           <button type="submit" class="btn btn-primary" id="saveBranchBtn">Save Branch</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ── View Branch Profile Modal ─────────────────────────────────────────── -->
+  <div class="modal-backdrop hidden" id="viewBranchModalBackdrop">
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="viewBranchModalTitle">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title" id="viewBranchModalTitle">Branch Profile</h2>
+          <p class="modal-subtitle" id="viewBranchModalSubtitle">Branch details, workforce &amp; order isolation summary</p>
+        </div>
+        <button class="btn-close" id="closeViewBranchModalBtn" aria-label="Close modal">&times;</button>
+      </div>
+      <div class="modal-body space-y-4" id="viewBranchModalBody">
+        <!-- Populated by JS -->
+      </div>
+      <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <button type="button" class="btn btn-outline btn-sm hidden" id="viewBranchSwitchBtn">Switch Active Context</button>
+        <div style="display:flex; gap:8px; margin-left:auto;">
+          <button type="button" class="btn btn-ghost" id="closeViewBranchFooterBtn">Close</button>
+          <button type="button" class="btn btn-primary" id="viewBranchEditBtn">Edit Branch</button>
+        </div>
+      </div>
     </div>
   </div>
 

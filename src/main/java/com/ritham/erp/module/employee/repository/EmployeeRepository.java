@@ -18,6 +18,8 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
 
     Optional<Employee> findByUsername(String username);
 
+    Optional<Employee> findByUsernameIgnoreCase(String username);
+
     Optional<Employee> findByMobileNumber(String mobileNumber);
 
     Optional<Employee> findByEmployeeCode(String employeeCode);
@@ -48,6 +50,24 @@ public interface EmployeeRepository extends JpaRepository<Employee, Long> {
             OR LOWER(e.employeeCode) LIKE LOWER(CONCAT('%', :query, '%')))
     """)
     Page<Employee> searchAllScoped(@Param("branchId") Long branchId, @Param("query") String query, Pageable pageable);
+
+    @Query("""
+        SELECT e FROM Employee e
+        LEFT JOIN e.branch b
+        WHERE e.username IS NOT NULL
+          AND TRIM(e.username) <> ''
+          AND (e.stage IS NULL OR TRIM(e.stage) = '')
+          AND (:branchId IS NULL OR b.id = :branchId OR (:includeGlobal = true AND b IS NULL))
+          AND (LOWER(e.fullName)     LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(e.username)     LIKE LOWER(CONCAT('%', :query, '%'))
+            OR LOWER(e.employeeCode) LIKE LOWER(CONCAT('%', :query, '%'))
+            OR (b IS NOT NULL AND LOWER(b.name) LIKE LOWER(CONCAT('%', :query, '%'))))
+    """)
+    Page<Employee> searchDashboardUsersScoped(
+            @Param("branchId") Long branchId,
+            @Param("includeGlobal") boolean includeGlobal,
+            @Param("query") String query,
+            Pageable pageable);
 
     @Query("""
         SELECT e FROM Employee e

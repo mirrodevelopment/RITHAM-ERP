@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="../../css/utilities.css">
   <link rel="stylesheet" href="order.css">
 </head>
-<body>
+<body class="has-bottom-nav">
 
   <div class="app-layout" id="app">
     <aside class="sidebar" id="sidebar"></aside>
@@ -26,7 +26,7 @@
     <div class="main-wrapper">
       <header class="header" id="header"></header>
 
-      <main class="content">
+      <main class="content" id="content">
         <div class="content-inner">
 
           <!-- ── Page Header ─────────────────────────────────────────── -->
@@ -42,6 +42,11 @@
                 </svg>
                 Refresh
               </button>
+              <button type="button" class="btn order-mobile-search-btn" id="mobileOrderSearchBtn" title="Search orders" aria-label="Focus order search">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+              </button>
               <button class="btn btn-primary" id="newOrderBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
@@ -54,24 +59,71 @@
           <!-- ── Stats Row ───────────────────────────────────────────── -->
           <div class="order-stats-row" id="statsRow">
             <div class="order-stat-card active" data-filter="" title="Show all orders">
-              <div class="order-stat-label">Total Orders</div>
-              <div class="order-stat-value" id="statTotal">—</div>
-              <div class="order-stat-sub">All time</div>
+              <div class="order-stat-icon order-stat-icon--total" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                  <line x1="12" y1="22.08" x2="12" y2="12"/>
+                </svg>
+              </div>
+              <div class="order-stat-body">
+                <div class="order-stat-label">Total Orders</div>
+                <div class="order-stat-value" id="statTotal">—</div>
+                <div class="order-stat-sub">All time</div>
+              </div>
             </div>
             <div class="order-stat-card" data-filter="PENDING" title="Show pending & intake orders">
-              <div class="order-stat-label">Pending</div>
-              <div class="order-stat-value" id="statPending">—</div>
-              <div class="order-stat-sub">Awaiting production</div>
+              <div class="order-stat-icon order-stat-icon--pending" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 16 14"/>
+                </svg>
+              </div>
+              <div class="order-stat-body">
+                <div class="order-stat-label">Pending</div>
+                <div class="order-stat-value" id="statPending">—</div>
+                <div class="order-stat-sub">Awaiting production</div>
+              </div>
             </div>
             <div class="order-stat-card" data-filter="IN_PROGRESS" title="Show orders in floor production">
-              <div class="order-stat-label">In Production</div>
-              <div class="order-stat-value" id="statInProgress">—</div>
-              <div class="order-stat-sub">Currently processing</div>
+              <div class="order-stat-icon order-stat-icon--progress" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="3"/>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+              </div>
+              <div class="order-stat-body">
+                <div class="order-stat-label">In Production</div>
+                <div class="order-stat-value" id="statInProgress">—</div>
+                <div class="order-stat-sub">Currently processing</div>
+              </div>
             </div>
             <div class="order-stat-card" data-filter="COMPLETED" title="Show ready & delivered orders">
-              <div class="order-stat-label">Completed</div>
-              <div class="order-stat-value" id="statCompleted">—</div>
-              <div class="order-stat-sub">Ready / Delivered</div>
+              <div class="order-stat-icon order-stat-icon--completed" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                  <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+              </div>
+              <div class="order-stat-body">
+                <div class="order-stat-label">Completed</div>
+                <div class="order-stat-value" id="statCompleted">—</div>
+                <div class="order-stat-sub">Ready / Delivered</div>
+              </div>
+            </div>
+            <div class="order-stat-card" data-filter="CANCELLED" title="Show cancelled & refunded orders">
+              <div class="order-stat-icon order-stat-icon--cancelled" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="15" y1="9" x2="9" y2="15"/>
+                  <line x1="9" y1="9" x2="15" y2="15"/>
+                </svg>
+              </div>
+              <div class="order-stat-body">
+                <div class="order-stat-label">Cancelled</div>
+                <div class="order-stat-value" id="statCancelled">—</div>
+                <div class="order-stat-sub">Voided / Refunded</div>
+              </div>
             </div>
           </div>
 
@@ -89,8 +141,10 @@
                   <svg class="order-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                   </svg>
-                  <input type="text" id="orderSearch" class="order-search-input"
-                         placeholder="Search order# or mobile…" autocomplete="off">
+                  <input type="search" id="orderSearch" name="orderFilterQuery" class="order-search-input"
+                         placeholder="Search order# or mobile…" autocomplete="off"
+                         autocorrect="off" autocapitalize="off" spellcheck="false"
+                         data-lpignore="true" data-form-type="other">
                 </div>
                 <button class="btn btn-excel btn-sm" id="exportOrdersExcelBtn" title="Export Orders to Excel (.xlsx)" style="gap:6px;">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -107,15 +161,15 @@
 
             <!-- Filter Tabs -->
             <div class="order-filter-tabs" id="filterTabs">
-              <button class="filter-tab active" data-status="">All</button>
-              <button class="filter-tab" data-status="PENDING">Pending</button>
-              <button class="filter-tab" data-status="IN_PROGRESS">In Progress</button>
-              <button class="filter-tab" data-status="COMPLETED">Completed</button>
-              <button class="filter-tab" data-status="CANCELLED">Cancelled</button>
+              <button class="filter-tab active" data-status="">All <span class="filter-tab-count" id="tabCountAll">0</span></button>
+              <button class="filter-tab" data-status="PENDING">Pending <span class="filter-tab-count" id="tabCountPending">0</span></button>
+              <button class="filter-tab" data-status="IN_PROGRESS">In Progress <span class="filter-tab-count" id="tabCountInProgress">0</span></button>
+              <button class="filter-tab" data-status="COMPLETED">Completed <span class="filter-tab-count" id="tabCountCompleted">0</span></button>
+              <button class="filter-tab" data-status="CANCELLED">Cancelled <span class="filter-tab-count" id="tabCountCancelled">0</span></button>
             </div>
 
             <!-- Table -->
-            <div style="overflow-x:auto;">
+            <div class="table-wrapper" style="border:none;border-radius:0;">
               <table class="order-table">
                 <thead>
                   <tr>
@@ -135,6 +189,9 @@
               </table>
             </div>
 
+            <!-- Mobile Cards List -->
+            <div class="order-mobile-cards" id="orderMobileCards"></div>
+
             <!-- Pagination -->
             <div class="order-pagination" id="pagination"></div>
 
@@ -143,235 +200,507 @@
         </div>
       </main>
     </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" id="orderBottomNav" aria-label="Orders Mobile Navigation">
+      <a class="mobile-bnav-item" data-bnav="dashboard" href="../operations-desk/operations-desk.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span class="mobile-bnav-label">Dashboard</span>
+      </a>
+      <a class="mobile-bnav-item" data-bnav="production" href="../production-desk/production-desk.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v18h18"></path>
+          <path d="M7 15l4-4 4 3 5-6"></path>
+        </svg>
+        <span class="mobile-bnav-label">Production</span>
+      </a>
+      <a class="mobile-bnav-item active" data-bnav="orders" href="order.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+          <path d="M9 12l2 2 4-4"></path>
+        </svg>
+        <span class="mobile-bnav-label">Orders</span>
+      </a>
+      <a class="mobile-bnav-item" data-bnav="deliveries" href="../delivery/delivery.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1" y="3" width="15" height="13"></rect>
+          <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+          <circle cx="5.5" cy="18.5" r="2.5"></circle>
+          <circle cx="18.5" cy="18.5" r="2.5"></circle>
+        </svg>
+        <span class="mobile-bnav-label">Deliveries</span>
+      </a>
+      <button type="button" class="mobile-bnav-item" data-bnav="more" aria-label="More navigation menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="5" cy="12" r="1.3" fill="currentColor"></circle>
+          <circle cx="12" cy="12" r="1.3" fill="currentColor"></circle>
+          <circle cx="19" cy="12" r="1.3" fill="currentColor"></circle>
+        </svg>
+        <span class="mobile-bnav-label">More</span>
+      </button>
+    </nav>
   </div>
 
   <!-- ── New Order Modal ─────────────────────────────────────────────── -->
   <div class="order-modal-backdrop hidden" id="orderModalBackdrop">
-    <div class="order-modal" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle">
+    <div class="order-modal order-create-modal" role="dialog" aria-modal="true" aria-labelledby="orderModalTitle">
 
-      <div class="order-modal-head">
-        <h2 class="order-modal-title" id="orderModalTitle">New Order</h2>
-        <button class="order-modal-close" id="orderModalCloseBtn" aria-label="Close">
+      <div class="order-modal-head order-create-head">
+        <div class="order-modal-head-info">
+          <div class="order-modal-title-row">
+            <span class="order-modal-icon" aria-hidden="true">🧾</span>
+            <div>
+              <h2 class="order-modal-title" id="orderModalTitle">New Order</h2>
+              <p class="order-modal-subtitle">Customer lookup, garment specs, delivery schedule &amp; payment</p>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="order-modal-close" id="orderModalCloseBtn" aria-label="Close">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
             <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
           </svg>
         </button>
       </div>
 
-      <div class="order-modal-body">
+      <div class="order-modal-body order-create-body">
 
-        <!-- Customer Mobile -->
-        <div class="order-field">
-          <label for="fieldCustomerMobile">Customer Mobile Number <span style="color:#EF4444">*</span></label>
-          <input type="tel" id="fieldCustomerMobile" placeholder="Type 10-digit mobile number…"
-                 maxlength="10" inputmode="numeric" autocomplete="off">
-          <div class="field-error" id="errCustomerMobile">Please select a valid customer from the dropdown</div>
+        <!-- Section 1: Customer & Delivery Schedule -->
+        <section class="order-section-card">
+          <div class="order-section-head">
+            <div class="order-section-title">
+              <span class="order-section-step">1</span>
+              <span>Customer &amp; Delivery Schedule</span>
+            </div>
+            <span class="order-section-hint">Paste +91 or search by mobile/name</span>
+          </div>
+
+          <div class="order-top-grid">
+            <!-- Customer Mobile -->
+            <div class="order-field">
+              <div class="order-field-label-row">
+                <label for="fieldCustomerMobile">Customer Mobile Number <span class="req-star">*</span></label>
+                <button type="button" class="order-inline-clear hidden" id="clearCustomerFieldBtn" title="Clear customer">Change</button>
+              </div>
+              <div class="order-input-icon-wrap" id="customerMobileInputWrap">
+                <span class="order-input-prefix" aria-hidden="true">📱</span>
+                <input type="tel" id="fieldCustomerMobile" class="has-prefix" placeholder="10-digit mobile number…"
+                       maxlength="10" inputmode="numeric" autocomplete="off">
+              </div>
+              <div class="field-error" id="errCustomerMobile">Please select a valid customer from the dropdown</div>
+            </div>
+
+            <!-- Delivery Date + Quick Chips -->
+            <div class="order-field">
+              <label for="fieldDeliveryDate">Delivery Date <span class="req-star">*</span></label>
+              <input type="date" id="fieldDeliveryDate">
+              <div class="order-quick-chips" id="quickDateChips" role="group" aria-label="Quick delivery date presets">
+                <button type="button" class="order-quick-chip" data-days="0">Today</button>
+                <button type="button" class="order-quick-chip" data-days="3">+3 Days</button>
+                <button type="button" class="order-quick-chip" data-days="7">+1 Week</button>
+                <button type="button" class="order-quick-chip" data-days="14">+2 Weeks</button>
+              </div>
+              <div class="field-error" id="errDeliveryDate">Delivery date must be today or in the future</div>
+            </div>
+          </div>
+
           <div class="customer-lookup-result" id="customerLookupResult">
             <!-- Auto-filled after selection -->
           </div>
 
           <!-- Outstanding Due Alert Banner -->
-          <div id="customerDueAlert" style="display:none;margin-top:8px;padding:10px 14px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.35);border-radius:var(--radius-md);color:#F87171;">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-              <div style="display:flex;align-items:center;gap:8px;">
-                <span style="font-size:16px;">⚠️</span>
+          <div id="customerDueAlert" class="order-due-alert" style="display:none;">
+            <div class="order-due-alert-top">
+              <div class="order-due-alert-meta">
+                <span class="order-due-alert-icon" aria-hidden="true">⚠️</span>
                 <div>
-                  <div style="font-size:12px;font-weight:700;color:#EF4444;display:flex;align-items:center;gap:6px;">
+                  <div class="order-due-alert-title">
                     <span>Outstanding Due:</span>
-                    <span id="customerDueTotal" style="font-size:14px;color:#F87171;">₹0.00</span>
+                    <span id="customerDueTotal" class="order-due-total">₹0.00</span>
                   </div>
-                  <div id="customerDueDetails" style="font-size:11px;color:#FCA5A5;margin-top:2px;">
+                  <div id="customerDueDetails" class="order-due-subtitle">
                     Previous unpaid balance detected
                   </div>
                 </div>
               </div>
-              <button type="button" id="btnToggleDueOrders" class="btn btn-outline btn-sm" style="font-size:11px;padding:3px 8px;border-color:rgba(239,68,68,0.4);color:#FCA5A5;flex-shrink:0;">
+              <button type="button" id="btnToggleDueOrders" class="btn btn-outline btn-sm order-due-toggle-btn">
                 View Dues ▼
               </button>
             </div>
-            <div id="dueOrdersList" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(239,68,68,0.3);font-size:11px;max-height:120px;overflow-y:auto;">
+            <div id="dueOrdersList" class="order-due-orders-list" style="display:none;">
               <!-- Dynamic list of orders with dues -->
             </div>
           </div>
-        </div>
 
-        <!-- Inline New Customer Banner (shown when no customer found) -->
-        <div id="newCustomerBanner" style="display:none;
-             padding:12px 14px;
-             background:rgba(245,158,11,0.08);
-             border:1px solid rgba(245,158,11,0.3);
-             border-radius:var(--radius-md);
-             display:none;
-             flex-direction:column;
-             gap:10px;">
-          <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#F59E0B;font-weight:600;">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-            </svg>
-            New customer — enter their name to register &amp; proceed
+          <!-- Inline New Customer Banner (shown when no customer found) -->
+          <div id="newCustomerBanner" class="order-new-cust-banner" style="display:none;">
+            <div class="order-new-cust-head">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+              </svg>
+              New customer — enter their name to register &amp; proceed
+            </div>
+            <div class="order-field" style="margin:0;">
+              <input type="text" id="fieldNewCustomerName"
+                     placeholder="Customer full name"
+                     autocomplete="off">
+              <div class="field-error" id="errNewCustomerName">Customer name is required</div>
+            </div>
           </div>
-          <div class="order-field" style="margin:0;">
-            <input type="text" id="fieldNewCustomerName"
-                   placeholder="Customer full name"
-                   autocomplete="off"
-                   style="background:var(--bg-surface-1);border-color:rgba(245,158,11,0.4);">
-            <div class="field-error" id="errNewCustomerName">Customer name is required</div>
+        </section>
+
+        <!-- Section 2: Garments & Lining -->
+        <section class="order-section-card">
+          <div class="order-section-head">
+            <div class="order-section-title">
+              <span class="order-section-step">2</span>
+              <span>Garments &amp; Stitching Options</span>
+            </div>
+            <span class="order-selected-pill" id="selectedGarmentsHint">None selected (Standard order)</span>
           </div>
-        </div>
 
-        <!-- Delivery Date -->
-        <div class="order-field">
-          <label for="fieldDeliveryDate">Delivery Date <span style="color:#EF4444">*</span></label>
-          <input type="date" id="fieldDeliveryDate">
-          <div class="field-error" id="errDeliveryDate">Delivery date must be today or in the future</div>
-        </div>
-
-        <!-- Garment & Lining Selection -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
           <div class="order-field">
-            <label for="fieldGarmentType">Garment Type <span style="color:#818CF8;font-size:11px;font-weight:600;margin-left:4px;">(Specs)</span></label>
-            <select id="fieldGarmentType" class="order-select">
-              <option value="">-- No Garment / Standard --</option>
-              <option value="BLOUSE">Blouse (19 Measurements)</option>
-              <option value="CHUDI">Chudi (18 Measurements)</option>
+            <div class="garment-picker" id="garmentTypePicker">
+              <label class="garment-chip" data-garment="BLOUSE">
+                <input type="checkbox" class="garment-checkbox" value="BLOUSE">
+                <span class="garment-chip-main">👗 Blouse</span>
+                <span class="garment-chip-sub" id="garmentSub_BLOUSE">20 Specs</span>
+              </label>
+              <label class="garment-chip" data-garment="CHUDI">
+                <input type="checkbox" class="garment-checkbox" value="CHUDI">
+                <span class="garment-chip-main">👘 Chudi</span>
+                <span class="garment-chip-sub" id="garmentSub_CHUDI">20 Specs</span>
+              </label>
+              <label class="garment-chip" data-garment="FROCK">
+                <input type="checkbox" class="garment-checkbox" value="FROCK">
+                <span class="garment-chip-main">🎀 Frock</span>
+                <span class="garment-chip-sub" id="garmentSub_FROCK">20 Specs</span>
+              </label>
+              <label class="garment-chip" data-garment="HALF_SAREE">
+                <input type="checkbox" class="garment-checkbox" value="HALF_SAREE">
+                <span class="garment-chip-main">🥻 Half Saree</span>
+                <span class="garment-chip-sub" id="garmentSub_HALF_SAREE">20 Specs</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="garment-secondary-row">
+            <div class="order-field garment-custom-col">
+              <label for="customGarmentInput">Other Garment</label>
+              <div class="garment-custom-row">
+                <input type="text" id="customGarmentInput" class="garment-custom-input"
+                       placeholder="e.g. Lehenga, Gown…" maxlength="20" autocomplete="off">
+                <button type="button" class="btn btn-outline btn-sm" id="addCustomGarmentBtn">+ Add</button>
+              </div>
+              <div id="customGarmentTags" class="garment-custom-tags" style="display:none;"></div>
+            </div>
+            <div class="order-field garment-lining-col">
+              <label for="fieldLiningTrigger">Lining Option</label>
+              <input type="hidden" id="fieldLining" value="">
+              <div class="order-combo-dropdown" id="liningComboDropdown">
+                <button type="button" id="fieldLiningTrigger" class="order-combo-trigger is-placeholder" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="order-combo-label">-- Select Lining --</span>
+                  <svg class="order-combo-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="order-combo-menu" role="listbox" style="display:none;">
+                  <button type="button" class="order-combo-option is-active" data-value="">
+                    <span>-- Select Lining --</span>
+                  </button>
+                  <button type="button" class="order-combo-option" data-value="WITH_LINING">
+                    <span>With Lining</span>
+                  </button>
+                  <button type="button" class="order-combo-option" data-value="WITHOUT_LINING">
+                    <span>Without Lining</span>
+                  </button>
+                  <div class="order-combo-divider"></div>
+                  <div class="order-combo-custom-row">
+                    <span class="order-combo-custom-label">Other (Custom)</span>
+                    <div class="order-combo-custom-inputs">
+                      <input type="text" class="order-combo-custom-input" placeholder="Type custom lining…" maxlength="30" autocomplete="off">
+                      <button type="button" class="order-combo-apply-btn">Done</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="order-field garment-work-col">
+              <label for="fieldWorkTypeTrigger">Work Option</label>
+              <input type="hidden" id="fieldWorkType" value="">
+              <div class="order-combo-dropdown" id="workTypeComboDropdown">
+                <button type="button" id="fieldWorkTypeTrigger" class="order-combo-trigger is-placeholder" aria-haspopup="listbox" aria-expanded="false">
+                  <span class="order-combo-label">-- Select Work --</span>
+                  <svg class="order-combo-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                </button>
+                <div class="order-combo-menu" role="listbox" style="display:none;">
+                  <button type="button" class="order-combo-option is-active" data-value="">
+                    <span>-- Select Work --</span>
+                  </button>
+                  <button type="button" class="order-combo-option" data-value="HAND_WORK">
+                    <span>Hand Work</span>
+                  </button>
+                  <button type="button" class="order-combo-option" data-value="MACHINE_WORK">
+                    <span>Machine Work</span>
+                  </button>
+                  <button type="button" class="order-combo-option" data-value="HAND_AND_MACHINE">
+                    <span>Hand &amp; Machine Work</span>
+                  </button>
+                  <div class="order-combo-divider"></div>
+                  <div class="order-combo-custom-row">
+                    <span class="order-combo-custom-label">Other (Custom)</span>
+                    <div class="order-combo-custom-inputs">
+                      <input type="text" class="order-combo-custom-input" placeholder="Type custom work…" maxlength="50" autocomplete="off">
+                      <button type="button" class="order-combo-apply-btn">Done</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 3: Garment Measurements Panels -->
+        <div id="measurementsWorkspace" class="measurements-workspace" style="display:none;">
+          <div class="order-section-head measurements-workspace-head">
+            <div class="order-section-title">
+              <span class="order-section-step">3</span>
+              <span>Measurements</span>
+            </div>
+            <div class="measurements-tab-pills" id="measurementNavPills"></div>
+          </div>
+
+          <!-- Blouse Measurements Container -->
+          <div id="blouseMeasurementsPanel" class="measurements-section" data-garment="BLOUSE" style="display:none;">
+            <div class="measurements-header">
+              <div class="measurements-title">
+                <span class="garment-badge blouse-badge">👗 Blouse Measurements</span>
+                <span class="m-count-pill" id="countBadge_BLOUSE">0 / 20 filled</span>
+                <span id="blouseLoadedBadge" class="badge badge-success" style="display:none;font-size:10px;padding:2px 6px;">✓ Saved Specs</span>
+              </div>
+              <div class="measurements-actions">
+                <button type="button" class="btn btn-outline btn-sm m-action-btn" id="editBlouseBtn" style="display:none;" title="Edit saved measurements">
+                  ✏️ Edit Specs
+                </button>
+                <button type="button" class="btn btn-primary btn-sm m-action-btn" id="saveEditBlouseBtn" style="display:none;" title="Save edited measurements">
+                  ✓ Save
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm m-action-btn" id="closeEditBlouseBtn" style="display:none;" title="Close without saving">
+                  ✕ Close
+                </button>
+                <button type="button" class="clear-measurements-btn" id="clearBlouseBtn">Clear</button>
+                <button type="button" class="panel-collapse-btn" data-toggle-panel="BLOUSE" title="Collapse or expand">▾</button>
+              </div>
+            </div>
+            <div class="measurements-grid">
+              <div class="m-cell"><label title="Length">LTH <span>(Length)</span></label><input type="text" data-garment="blouse" data-key="LTH" placeholder="e.g. 14"></div>
+              <div class="m-cell"><label title="Shoulder">SHO <span>(Shoulder)</span></label><input type="text" data-garment="blouse" data-key="SHO" placeholder="e.g. 14.5"></div>
+              <div class="m-cell"><label title="Half Shoulder / Hand Size">H.S. <span>(Half Shldr)</span></label><input type="text" data-garment="blouse" data-key="H.S." placeholder="e.g. 6.5"></div>
+              <div class="m-cell"><label title="Hand Length">H.L. <span>(Hand Lth)</span></label><input type="text" data-garment="blouse" data-key="H.L." placeholder="e.g. 10"></div>
+              <div class="m-cell"><label title="Hand Loose">H.LO <span>(Hand Loose)</span></label><input type="text" data-garment="blouse" data-key="H.LO" placeholder="e.g. 11"></div>
+              <div class="m-cell"><label title="Armhole">AK <span>(Armhole)</span></label><input type="text" data-garment="blouse" data-key="AK" placeholder="e.g. 15.5"></div>
+              <div class="m-cell"><label title="Arm">AM <span>(Arm)</span></label><input type="text" data-garment="blouse" data-key="AM" placeholder="e.g. 12"></div>
+              <div class="m-cell"><label title="Back Neck">BN <span>(Back Neck)</span></label><input type="text" data-garment="blouse" data-key="BN" placeholder="e.g. 9"></div>
+              <div class="m-cell"><label title="Front Neck">FN <span>(Front Neck)</span></label><input type="text" data-garment="blouse" data-key="FN" placeholder="e.g. 6.5"></div>
+              <div class="m-cell"><label title="Dart Point 1">DP-1 <span>(Dart Pt 1)</span></label><input type="text" data-garment="blouse" data-key="DP-1" placeholder="e.g. 9.5"></div>
+              <div class="m-cell"><label title="Dart Point 2">DP-2 <span>(Dart Pt 2)</span></label><input type="text" data-garment="blouse" data-key="DP-2" placeholder="e.g. 11"></div>
+              <div class="m-cell"><label title="Bust 1 (Upper)">B-1 <span>(Upper Bust)</span></label><input type="text" data-garment="blouse" data-key="B-1" placeholder="e.g. 34"></div>
+              <div class="m-cell"><label title="Bust 2 (Apex)">B-2 <span>(Full Bust)</span></label><input type="text" data-garment="blouse" data-key="B-2" placeholder="e.g. 36"></div>
+              <div class="m-cell"><label title="Bust 3 (Waist)">B-3 <span>(Under Bust)</span></label><input type="text" data-garment="blouse" data-key="B-3" placeholder="e.g. 30"></div>
+              <div class="m-cell"><label title="Front Hook">F.HOOK <span>(Front Hook)</span></label><input type="text" data-garment="blouse" data-key="F.HOOK" placeholder="Yes / No / Hook"></div>
+              <div class="m-cell"><label title="Back Hook">B.HOOK <span>(Back Hook)</span></label><input type="text" data-garment="blouse" data-key="B.HOOK" placeholder="Yes / No / Knot"></div>
+              <div class="m-cell"><label title="Lining">LINING <span>(Lining)</span></label><input type="text" data-garment="blouse" data-key="LINING" placeholder="Cotton / Heavy / No"></div>
+              <div class="m-cell"><label title="Aari / Extra Work">AV. <span>(Aari/Work)</span></label><input type="text" data-garment="blouse" data-key="AV." placeholder="Work details"></div>
+              <div class="m-cell"><label title="Saree Notes">SARI <span>(Saree)</span></label><input type="text" data-garment="blouse" data-key="SARI" placeholder="Falls / Pico / None"></div>
+              <div class="m-cell"><label title="Extra Notes">NOTES <span>(Extra)</span></label><input type="text" data-garment="blouse" data-key="NOTES" placeholder=""></div>
+            </div>
+          </div>
+
+          <!-- Chudi Measurements Container -->
+          <div id="chudiMeasurementsPanel" class="measurements-section" data-garment="CHUDI" style="display:none;">
+            <div class="measurements-header">
+              <div class="measurements-title">
+                <span class="garment-badge chudi-badge">👘 Chudi Measurements</span>
+                <span class="m-count-pill" id="countBadge_CHUDI">0 / 20 filled</span>
+                <span id="chudiLoadedBadge" class="badge badge-success" style="display:none;font-size:10px;padding:2px 6px;">✓ Saved Specs</span>
+              </div>
+              <div class="measurements-actions">
+                <button type="button" class="btn btn-outline btn-sm m-action-btn" id="editChudiBtn" style="display:none;" title="Edit saved measurements">
+                  ✏️ Edit Specs
+                </button>
+                <button type="button" class="btn btn-primary btn-sm m-action-btn" id="saveEditChudiBtn" style="display:none;" title="Save edited measurements">
+                  ✓ Save
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm m-action-btn" id="closeEditChudiBtn" style="display:none;" title="Close without saving">
+                  ✕ Close
+                </button>
+                <button type="button" class="clear-measurements-btn" id="clearChudiBtn">Clear</button>
+                <button type="button" class="panel-collapse-btn" data-toggle-panel="CHUDI" title="Collapse or expand">▾</button>
+              </div>
+            </div>
+            <div class="measurements-grid">
+              <div class="m-cell"><label title="Front Neck">F.N. <span>(Front Neck)</span></label><input type="text" data-garment="chudi" data-key="F.N." placeholder="e.g. 6"></div>
+              <div class="m-cell"><label title="Back Neck">B.N. <span>(Back Neck)</span></label><input type="text" data-garment="chudi" data-key="B.N." placeholder="e.g. 7"></div>
+              <div class="m-cell"><label title="High Bust">H.B. <span>(High Bust)</span></label><input type="text" data-garment="chudi" data-key="H.B." placeholder="e.g. 34"></div>
+              <div class="m-cell"><label title="Top Length">L <span>(Length)</span></label><input type="text" data-garment="chudi" data-key="L" placeholder="e.g. 42"></div>
+              <div class="m-cell"><label title="Full Length">F.L <span>(Full Length)</span></label><input type="text" data-garment="chudi" data-key="F.L" placeholder="e.g. 54"></div>
+              <div class="m-cell"><label title="Side Slit / Shoulder">S.S. <span>(Side Slit)</span></label><input type="text" data-garment="chudi" data-key="S.S." placeholder="e.g. 18"></div>
+              <div class="m-cell"><label title="Sleeve Length">S.L. <span>(Sleeve Lth)</span></label><input type="text" data-garment="chudi" data-key="S.L." placeholder="e.g. 15"></div>
+              <div class="m-cell"><label title="Sleeve Loose">S.LO <span>(Sleeve Loose)</span></label><input type="text" data-garment="chudi" data-key="S.LO" placeholder="e.g. 10.5"></div>
+              <div class="m-cell"><label title="Arm">AM <span>(Arm)</span></label><input type="text" data-garment="chudi" data-key="AM" placeholder="e.g. 13"></div>
+              <div class="m-cell"><label title="Bust">B <span>(Bust)</span></label><input type="text" data-garment="chudi" data-key="B" placeholder="e.g. 36"></div>
+              <div class="m-cell"><label title="Hip">H <span>(Hip)</span></label><input type="text" data-garment="chudi" data-key="H" placeholder="e.g. 38"></div>
+              <div class="m-cell"><label title="Top Slit">T.S. <span>(Top Slit)</span></label><input type="text" data-garment="chudi" data-key="T.S." placeholder="e.g. 21"></div>
+              <div class="m-cell"><label title="Pant Length">P.L. <span>(Pant Lth)</span></label><input type="text" data-garment="chudi" data-key="P.L." placeholder="e.g. 38"></div>
+              <div class="m-cell"><label title="Seat">S. <span>(Seat)</span></label><input type="text" data-garment="chudi" data-key="S." placeholder="e.g. 24"></div>
+              <div class="m-cell"><label title="Loose / Leg Opening">L. <span>(Leg Loose)</span></label><input type="text" data-garment="chudi" data-key="L." placeholder="e.g. 12"></div>
+              <div class="m-cell"><label title="Side Cut">S.CUT <span>(Side Cut)</span></label><input type="text" data-garment="chudi" data-key="S.CUT" placeholder="Straight / Cut"></div>
+              <div class="m-cell"><label title="Lining">LNG <span>(Lining)</span></label><input type="text" data-garment="chudi" data-key="LNG" placeholder="Full / Half / No"></div>
+              <div class="m-cell"><label title="Shawl">SHALL <span>(Shawl)</span></label><input type="text" data-garment="chudi" data-key="SHALL" placeholder="Provided / Matching"></div>
+              <div class="m-cell"><label title="Bottom Design">B.D. <span>(Bottom Dsgn)</span></label><input type="text" data-garment="chudi" data-key="B.D." placeholder="Palazzo / Pant / Chudi"></div>
+              <div class="m-cell"><label title="Extra Notes">NOTES <span>(Extra)</span></label><input type="text" data-garment="chudi" data-key="NOTES" placeholder=""></div>
+            </div>
+          </div>
+
+          <!-- Frock Measurements Container (19 Chudi-format Specs stored separately under FROCK) -->
+          <div id="frockMeasurementsPanel" class="measurements-section" data-garment="FROCK" style="display:none;">
+            <div class="measurements-header">
+              <div class="measurements-title">
+                <span class="garment-badge frock-badge">🎀 Frock Measurements</span>
+                <span class="m-count-pill" id="countBadge_FROCK">0 / 20 filled</span>
+                <span id="frockLoadedBadge" class="badge badge-success" style="display:none;font-size:10px;padding:2px 6px;">✓ Saved Specs</span>
+              </div>
+              <div class="measurements-actions">
+                <button type="button" class="btn btn-outline btn-sm m-action-btn" id="editFrockBtn" style="display:none;" title="Edit saved measurements">
+                  ✏️ Edit Specs
+                </button>
+                <button type="button" class="btn btn-primary btn-sm m-action-btn" id="saveEditFrockBtn" style="display:none;" title="Save edited measurements">
+                  ✓ Save
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm m-action-btn" id="closeEditFrockBtn" style="display:none;" title="Close without saving">
+                  ✕ Close
+                </button>
+                <button type="button" class="clear-measurements-btn" id="clearFrockBtn">Clear</button>
+                <button type="button" class="panel-collapse-btn" data-toggle-panel="FROCK" title="Collapse or expand">▾</button>
+              </div>
+            </div>
+            <div class="measurements-grid" id="frockMeasurementsGrid"></div>
+          </div>
+
+          <!-- Half Saree Measurements Container (19 Chudi-format Specs stored separately under HALF_SAREE) -->
+          <div id="halfSareeMeasurementsPanel" class="measurements-section" data-garment="HALF_SAREE" style="display:none;">
+            <div class="measurements-header">
+              <div class="measurements-title">
+                <span class="garment-badge half-saree-badge">🥻 Half Saree Measurements</span>
+                <span class="m-count-pill" id="countBadge_HALF_SAREE">0 / 20 filled</span>
+                <span id="halfSareeLoadedBadge" class="badge badge-success" style="display:none;font-size:10px;padding:2px 6px;">✓ Saved Specs</span>
+              </div>
+              <div class="measurements-actions">
+                <button type="button" class="btn btn-outline btn-sm m-action-btn" id="editHalfSareeBtn" style="display:none;" title="Edit saved measurements">
+                  ✏️ Edit Specs
+                </button>
+                <button type="button" class="btn btn-primary btn-sm m-action-btn" id="saveEditHalfSareeBtn" style="display:none;" title="Save edited measurements">
+                  ✓ Save
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm m-action-btn" id="closeEditHalfSareeBtn" style="display:none;" title="Close without saving">
+                  ✕ Close
+                </button>
+                <button type="button" class="clear-measurements-btn" id="clearHalfSareeBtn">Clear</button>
+                <button type="button" class="panel-collapse-btn" data-toggle-panel="HALF_SAREE" title="Collapse or expand">▾</button>
+              </div>
+            </div>
+            <div class="measurements-grid" id="halfSareeMeasurementsGrid"></div>
+          </div>
+        </div>
+
+        <!-- Garment Count & Per-Unit Pricing (Directly under Measurements; supports custom garments too) -->
+        <div class="garment-pricing-card" id="garmentPricingCard" style="display:none;">
+          <div class="garment-pricing-head">
+            <div class="garment-pricing-title-wrap">
+              <span class="garment-pricing-icon" aria-hidden="true">🧮</span>
+              <div>
+                <div class="garment-pricing-title">Garment Count &amp; Unit Pricing</div>
+                <div class="garment-pricing-sub">Set piece count and price for each individual garment unit — auto-sums to Total Amount</div>
+              </div>
+            </div>
+            <span class="garment-pricing-summary-badge" id="garmentPricingSummaryBadge">0 pcs &bull; ₹0</span>
+          </div>
+          <div class="garment-pricing-list" id="garmentPricingList"></div>
+        </div>
+
+        <!-- Section 4: Billing & Payment -->
+        <section class="order-section-card">
+          <div class="order-section-head">
+            <div class="order-section-title">
+              <span class="order-section-step" id="billingSectionStep">3</span>
+              <span>Billing &amp; Advance Payment</span>
+            </div>
+            <span id="oldDueHintBadge" class="order-old-due-pill" style="display:none;"></span>
+          </div>
+
+          <div class="amount-row">
+            <div class="order-field">
+              <label for="fieldTotalAmount">Total Amount (₹) <span class="req-star">*</span></label>
+              <div class="order-input-icon-wrap">
+                <span class="order-input-prefix" aria-hidden="true">₹</span>
+                <input type="number" id="fieldTotalAmount" class="has-prefix" placeholder="0.00" min="0" step="0.01" onwheel="this.blur()">
+              </div>
+              <div class="garment-total-sync-hint" id="totalAutoSumHint" style="display:none;">Auto-calculated from garment unit prices</div>
+              <div class="field-error" id="errTotalAmount">Enter a valid amount</div>
+            </div>
+
+            <div class="order-field">
+              <label for="fieldAdvanceAmount">Advance / Received (₹)</label>
+              <div class="order-input-icon-wrap">
+                <span class="order-input-prefix" aria-hidden="true">₹</span>
+                <input type="number" id="fieldAdvanceAmount" class="has-prefix" placeholder="0.00" min="0" step="0.01" onwheel="this.blur()">
+              </div>
+              <div class="order-quick-chips" id="quickAdvanceChips" role="group" aria-label="Quick advance payment presets">
+                <button type="button" class="order-quick-chip" data-adv-mode="zero">₹0 Adv</button>
+                <button type="button" class="order-quick-chip" data-adv-mode="half">50%</button>
+                <button type="button" class="order-quick-chip" data-adv-mode="full">Full Order</button>
+                <button type="button" class="order-quick-chip" id="btnAdvFullWithDue" data-adv-mode="all_due" style="display:none;">Order + Due</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="order-field" id="orderCreatePaymentModeWrap" style="margin-top:2px;">
+            <label for="fieldPaymentMode">Payment Mode</label>
+            <select id="fieldPaymentMode" class="order-select">
+              <option value="CASH" selected>💵 Cash</option>
+              <option value="UPI">📱 UPI / GPay / PhonePe</option>
+              <option value="CARD">💳 Card</option>
+              <option value="BANK_TRANSFER">🏦 Bank Transfer</option>
             </select>
           </div>
-          <div class="order-field">
-            <label for="fieldLining">Lining Option</label>
-            <select id="fieldLining" class="order-select">
-              <option value="">-- Select Lining --</option>
-              <option value="WITH_LINING">With Lining</option>
-              <option value="WITHOUT_LINING">Without Lining</option>
-            </select>
-          </div>
-        </div>
 
-        <!-- Blouse Measurements Container -->
-        <div id="blouseMeasurementsPanel" class="measurements-section" style="display:none;">
-          <div class="measurements-header">
-            <div class="measurements-title" style="display:flex;align-items:center;gap:8px;">
-              <span class="garment-badge blouse-badge">👗 Blouse Measurements</span>
-              <span id="blouseLoadedBadge" class="badge badge-success" style="display:none;font-size:10px;padding:2px 6px;">✓ Saved Specs</span>
-              <span class="measurements-hint">Inches / Custom</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <button type="button" class="btn btn-outline btn-sm" id="editBlouseBtn" style="display:none;font-size:11px;padding:3px 8px;" title="Edit saved measurements">
-                ✏️ Edit Specs
-              </button>
-              <button type="button" class="btn btn-primary btn-sm" id="saveEditBlouseBtn" style="display:none;font-size:11px;padding:3px 9px;" title="Save edited measurements">
-                ✓ Save
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="closeEditBlouseBtn" style="display:none;font-size:11px;padding:3px 9px;" title="Close without saving">
-                ✕ Close
-              </button>
-              <button type="button" class="clear-measurements-btn" id="clearBlouseBtn">Clear</button>
-            </div>
+          <!-- Combined Total Summary (shown when customer has old due) -->
+          <div id="combinedTotalRow" class="order-combined-summary" style="display:none;">
+            <span>This Order: <strong id="summaryThisOrder">₹0</strong></span>
+            <span class="due-part">+ Old Due: <strong id="summaryOldDue">₹0</strong></span>
+            <span class="payable-part">Total Payable: <strong id="summaryTotalPayable">₹0</strong></span>
           </div>
-          <div class="measurements-grid">
-            <div class="m-cell"><label title="Length">LTH <span>(Length)</span></label><input type="text" data-garment="blouse" data-key="LTH" placeholder="e.g. 14"></div>
-            <div class="m-cell"><label title="Shoulder">SHO <span>(Shoulder)</span></label><input type="text" data-garment="blouse" data-key="SHO" placeholder="e.g. 14.5"></div>
-            <div class="m-cell"><label title="Half Shoulder / Hand Size">H.S. <span>(Half Shldr)</span></label><input type="text" data-garment="blouse" data-key="H.S." placeholder="e.g. 6.5"></div>
-            <div class="m-cell"><label title="Hand Length">H.L. <span>(Hand Lth)</span></label><input type="text" data-garment="blouse" data-key="H.L." placeholder="e.g. 10"></div>
-            <div class="m-cell"><label title="Hand Loose">H.LO <span>(Hand Loose)</span></label><input type="text" data-garment="blouse" data-key="H.LO" placeholder="e.g. 11"></div>
-            <div class="m-cell"><label title="Armhole">AK <span>(Armhole)</span></label><input type="text" data-garment="blouse" data-key="AK" placeholder="e.g. 15.5"></div>
-            <div class="m-cell"><label title="Arm">AM <span>(Arm)</span></label><input type="text" data-garment="blouse" data-key="AM" placeholder="e.g. 12"></div>
-            <div class="m-cell"><label title="Back Neck">BN <span>(Back Neck)</span></label><input type="text" data-garment="blouse" data-key="BN" placeholder="e.g. 9"></div>
-            <div class="m-cell"><label title="Front Neck">FN <span>(Front Neck)</span></label><input type="text" data-garment="blouse" data-key="FN" placeholder="e.g. 6.5"></div>
-            <div class="m-cell"><label title="Dart Point 1">DP-1 <span>(Dart Pt 1)</span></label><input type="text" data-garment="blouse" data-key="DP-1" placeholder="e.g. 9.5"></div>
-            <div class="m-cell"><label title="Dart Point 2">DP-2 <span>(Dart Pt 2)</span></label><input type="text" data-garment="blouse" data-key="DP-2" placeholder="e.g. 11"></div>
-            <div class="m-cell"><label title="Bust 1 (Upper)">B-1 <span>(Upper Bust)</span></label><input type="text" data-garment="blouse" data-key="B-1" placeholder="e.g. 34"></div>
-            <div class="m-cell"><label title="Bust 2 (Apex)">B-2 <span>(Full Bust)</span></label><input type="text" data-garment="blouse" data-key="B-2" placeholder="e.g. 36"></div>
-            <div class="m-cell"><label title="Bust 3 (Waist)">B-3 <span>(Under Bust)</span></label><input type="text" data-garment="blouse" data-key="B-3" placeholder="e.g. 30"></div>
-            <div class="m-cell"><label title="Front Hook">F.HOOK <span>(Front Hook)</span></label><input type="text" data-garment="blouse" data-key="F.HOOK" placeholder="Yes / No / Hook"></div>
-            <div class="m-cell"><label title="Back Hook">B.HOOK <span>(Back Hook)</span></label><input type="text" data-garment="blouse" data-key="B.HOOK" placeholder="Yes / No / Knot"></div>
-            <div class="m-cell"><label title="Lining">LINING <span>(Lining)</span></label><input type="text" data-garment="blouse" data-key="LINING" placeholder="Cotton / Heavy / No"></div>
-            <div class="m-cell"><label title="Aari / Extra Work">AV. <span>(Aari/Work)</span></label><input type="text" data-garment="blouse" data-key="AV." placeholder="Work details"></div>
-            <div class="m-cell"><label title="Saree Notes">SARI <span>(Saree)</span></label><input type="text" data-garment="blouse" data-key="SARI" placeholder="Falls / Pico / None"></div>
-          </div>
-        </div>
 
-        <!-- Chudi Measurements Container -->
-        <div id="chudiMeasurementsPanel" class="measurements-section" style="display:none;">
-          <div class="measurements-header">
-            <div class="measurements-title" style="display:flex;align-items:center;gap:8px;">
-              <span class="garment-badge chudi-badge">👘 Chudi Measurements</span>
-              <span id="chudiLoadedBadge" class="badge badge-success" style="display:none;font-size:10px;padding:2px 6px;">✓ Saved Specs</span>
-              <span class="measurements-hint">Inches / Custom</span>
-            </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <button type="button" class="btn btn-outline btn-sm" id="editChudiBtn" style="display:none;font-size:11px;padding:3px 8px;" title="Edit saved measurements">
-                ✏️ Edit Specs
-              </button>
-              <button type="button" class="btn btn-primary btn-sm" id="saveEditChudiBtn" style="display:none;font-size:11px;padding:3px 9px;" title="Save edited measurements">
-                ✓ Save
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="closeEditChudiBtn" style="display:none;font-size:11px;padding:3px 9px;" title="Close without saving">
-                ✕ Close
-              </button>
-              <button type="button" class="clear-measurements-btn" id="clearChudiBtn">Clear</button>
-            </div>
-          </div>
-          <div class="measurements-grid">
-            <div class="m-cell"><label title="Front Neck">F.N. <span>(Front Neck)</span></label><input type="text" data-garment="chudi" data-key="F.N." placeholder="e.g. 6"></div>
-            <div class="m-cell"><label title="Back Neck">B.N. <span>(Back Neck)</span></label><input type="text" data-garment="chudi" data-key="B.N." placeholder="e.g. 7"></div>
-            <div class="m-cell"><label title="High Bust">H.B. <span>(High Bust)</span></label><input type="text" data-garment="chudi" data-key="H.B." placeholder="e.g. 34"></div>
-            <div class="m-cell"><label title="Top Length">L <span>(Length)</span></label><input type="text" data-garment="chudi" data-key="L" placeholder="e.g. 42"></div>
-            <div class="m-cell"><label title="Side Slit / Shoulder">S.S. <span>(Side Slit)</span></label><input type="text" data-garment="chudi" data-key="S.S." placeholder="e.g. 18"></div>
-            <div class="m-cell"><label title="Sleeve Length">S.L. <span>(Sleeve Lth)</span></label><input type="text" data-garment="chudi" data-key="S.L." placeholder="e.g. 15"></div>
-            <div class="m-cell"><label title="Sleeve Loose">S.LO <span>(Sleeve Loose)</span></label><input type="text" data-garment="chudi" data-key="S.LO" placeholder="e.g. 10.5"></div>
-            <div class="m-cell"><label title="Arm">AM <span>(Arm)</span></label><input type="text" data-garment="chudi" data-key="AM" placeholder="e.g. 13"></div>
-            <div class="m-cell"><label title="Bust">B <span>(Bust)</span></label><input type="text" data-garment="chudi" data-key="B" placeholder="e.g. 36"></div>
-            <div class="m-cell"><label title="Hip">H <span>(Hip)</span></label><input type="text" data-garment="chudi" data-key="H" placeholder="e.g. 38"></div>
-            <div class="m-cell"><label title="Top Slit">T.S. <span>(Top Slit)</span></label><input type="text" data-garment="chudi" data-key="T.S." placeholder="e.g. 21"></div>
-            <div class="m-cell"><label title="Pant Length">P.L. <span>(Pant Lth)</span></label><input type="text" data-garment="chudi" data-key="P.L." placeholder="e.g. 38"></div>
-            <div class="m-cell"><label title="Seat">S. <span>(Seat)</span></label><input type="text" data-garment="chudi" data-key="S." placeholder="e.g. 24"></div>
-            <div class="m-cell"><label title="Loose / Leg Opening">L. <span>(Leg Loose)</span></label><input type="text" data-garment="chudi" data-key="L." placeholder="e.g. 12"></div>
-            <div class="m-cell"><label title="Side Cut">S.CUT <span>(Side Cut)</span></label><input type="text" data-garment="chudi" data-key="S.CUT" placeholder="Straight / Cut"></div>
-            <div class="m-cell"><label title="Lining">LNG <span>(Lining)</span></label><input type="text" data-garment="chudi" data-key="LNG" placeholder="Full / Half / No"></div>
-            <div class="m-cell"><label title="Shawl">SHALL <span>(Shawl)</span></label><input type="text" data-garment="chudi" data-key="SHALL" placeholder="Provided / Matching"></div>
-            <div class="m-cell"><label title="Bottom Design">B.D. <span>(Bottom Dsgn)</span></label><input type="text" data-garment="chudi" data-key="B.D." placeholder="Palazzo / Pant / Chudi"></div>
-          </div>
-        </div>
-
-        <!-- Amount fields -->
-        <div class="amount-row">
-          <div class="order-field">
-            <label for="fieldTotalAmount">
-              Total Amount (₹) <span style="color:#EF4444">*</span>
-              <span id="oldDueHintBadge" style="display:none;font-size:10px;font-weight:700;color:#F87171;background:rgba(239,68,68,0.14);padding:2px 6px;border-radius:4px;margin-left:6px;"></span>
-            </label>
-            <input type="number" id="fieldTotalAmount" placeholder="0.00" min="0" step="0.01" onwheel="this.blur()">
-            <div class="field-error" id="errTotalAmount">Enter a valid amount</div>
-          </div>
-          <div class="order-field">
-            <label for="fieldAdvanceAmount">Advance / Received (₹)</label>
-            <input type="number" id="fieldAdvanceAmount" placeholder="0.00" min="0" step="0.01" onwheel="this.blur()">
-            <div class="field-hint">Amount paid now</div>
-          </div>
-        </div>
-
-        <!-- Combined Total Summary (shown when customer has old due) -->
-        <div id="combinedTotalRow" style="display:none;margin-top:10px;padding:9px 12px;background:var(--bg-surface-2);border:1px solid rgba(239,68,68,0.25);border-radius:var(--radius-md);font-size:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-            <span>This Order: <strong id="summaryThisOrder" style="color:var(--text-primary);">₹0</strong></span>
-            <span style="color:#F87171;">+ Old Due: <strong id="summaryOldDue">₹0</strong></span>
-            <span style="font-weight:700;color:var(--text-primary);padding-left:4px;">Total Payable: <strong id="summaryTotalPayable" style="color:#818CF8;font-size:13px;">₹0</strong></span>
-          </div>
-        </div>
-
-        <!-- Live Calculation Feedback Banner -->
-        <div id="orderCreateFeedback" style="display:none;margin-top:12px;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:500;"></div>
+          <!-- Live Calculation Feedback Banner -->
+          <div id="orderCreateFeedback" class="order-create-feedback" style="display:none;"></div>
+        </section>
 
       </div><!-- /order-modal-body -->
 
-      <div class="order-modal-footer">
-        <button class="btn btn-ghost" id="orderCancelBtn">Cancel</button>
-        <button class="btn btn-primary" id="orderSaveBtn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <polyline points="20 6 9 17 4 12"/>
-          </svg>
-          Create Order
-        </button>
+      <div class="order-modal-footer order-create-footer">
+        <div class="order-footer-summary" id="orderFooterSummary">
+          <span class="order-footer-meta">Fill mobile, delivery date &amp; amount</span>
+        </div>
+        <div class="order-footer-actions">
+          <button type="button" class="btn btn-ghost" id="orderCancelBtn">Cancel</button>
+          <button type="button" class="btn btn-primary" id="orderSaveBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            Create Order
+          </button>
+        </div>
       </div>
 
     </div><!-- /order-modal -->
@@ -390,99 +719,238 @@
       <div class="order-modal-body" id="viewOrderModalBody">
         <!-- Loaded via JS -->
       </div>
-      <div class="order-modal-footer" style="justify-content:flex-end;">
-        <button class="btn btn-secondary" id="closeViewOrderModalFooterBtn">Close</button>
+      <div class="order-modal-footer order-view-footer">
+        <button type="button" class="btn btn-danger-outline hidden" id="viewOrderCancelActionBtn">Cancel Order</button>
+        <button type="button" class="btn btn-secondary" id="closeViewOrderModalFooterBtn" style="margin-left:auto;">Close</button>
       </div>
     </div>
   </div>
 
-  <!-- ── Delivery Confirmation Modal ────────────────────────────────────── -->
-  <div class="order-modal-backdrop hidden" id="deliveryConfirmModalBackdrop">
-    <div class="order-modal" style="max-width:480px;" role="dialog" aria-modal="true">
+  <!-- ── Cancel Order & Refund Modal ───────────────────────────────────── -->
+  <div class="order-modal-backdrop hidden" id="cancelOrderModalBackdrop">
+    <div class="order-modal" style="max-width:540px;" role="dialog" aria-modal="true" aria-labelledby="cancelOrderModalTitle">
       <div class="order-modal-head">
         <div>
-          <h2 class="order-modal-title" style="display:flex;align-items:center;gap:8px;">
-            <span style="color:#4ADE80;">📦</span> Confirm Order Delivery
+          <h2 class="order-modal-title" id="cancelOrderModalTitle" style="display:flex;align-items:center;gap:8px;">
+            <span style="color:var(--status-delayed, #EF4444);">✕</span> Cancel Order &amp; Refund
           </h2>
-          <p style="font-size:12px;color:var(--text-muted);margin-top:2px;" id="dlvConfirmSubtitle">Order #ORD-XXXX</p>
+          <p style="font-size:12px;color:var(--text-muted);margin-top:2px;" id="cancelOrderModalSub">Review order payments and select refund handling</p>
         </div>
-        <button class="order-modal-close" id="closeDeliveryConfirmModalBtn">&times;</button>
+        <button type="button" class="order-modal-close" id="closeCancelOrderModalBtn" aria-label="Close">&times;</button>
       </div>
-      <div class="order-modal-body" style="padding:20px;display:flex;flex-direction:column;gap:16px;">
-        
-        <!-- Summary Card -->
-        <div style="background:rgba(255,255,255,0.03);border:1px solid var(--border-default);border-radius:8px;padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:12px;">
-          <div>
-            <div style="color:var(--text-muted);font-size:11px;">Customer</div>
-            <div style="font-weight:600;color:var(--text-primary);margin-top:2px;" id="dlvCustomerSummary">—</div>
+
+      <div class="order-modal-body" id="cancelOrderModalBody">
+        <!-- Order Overview Summary -->
+        <div class="cancel-order-meta-card" id="cancelOrderMetaCard"></div>
+
+        <!-- Financial / Refund Section (hidden for Operations Manager) -->
+        <div id="cancelRefundFinanceSection" style="display:none;flex-direction:column;gap:12px;">
+          <div class="cancel-payment-summary" id="cancelPaymentSummary"></div>
+
+          <div id="cancelRefundChoiceBox" style="display:none;flex-direction:column;gap:10px;">
+            <div style="font-size:12px;font-weight:700;color:var(--text-secondary);">Refund According to Order Paid Amount</div>
+            <div class="refund-choice-grid" id="refundChoiceGrid">
+              <label class="refund-choice-card active" data-refund-mode="FULL">
+                <input type="radio" name="cancelRefundChoice" value="FULL" checked>
+                <div class="refund-choice-title">Full Refund</div>
+                <div class="refund-choice-sub" id="refundChoiceFullAmt">₹0</div>
+              </label>
+              <label class="refund-choice-card" data-refund-mode="PARTIAL">
+                <input type="radio" name="cancelRefundChoice" value="PARTIAL">
+                <div class="refund-choice-title">Partial Refund</div>
+                <div class="refund-choice-sub">Custom amount</div>
+              </label>
+              <label class="refund-choice-card" data-refund-mode="NONE">
+                <input type="radio" name="cancelRefundChoice" value="NONE">
+                <div class="refund-choice-title">No Refund</div>
+                <div class="refund-choice-sub">Retain paid</div>
+              </label>
+            </div>
+
+            <div class="cancel-refund-inputs-row" id="cancelRefundInputsRow">
+              <div class="order-field" id="cancelRefundAmountGroup">
+                <label for="cancelRefundAmountInput">Refund Amount (₹)</label>
+                <div class="order-input-icon-wrap">
+                  <span class="order-input-prefix" aria-hidden="true">₹</span>
+                  <input type="number" id="cancelRefundAmountInput" class="has-prefix" min="0" step="0.01" placeholder="0.00" onwheel="this.blur()">
+                </div>
+                <div class="field-hint" id="cancelRetainedHint">Retained by shop: ₹0</div>
+                <div class="field-error" id="errCancelRefundAmount">Enter a valid refund amount up to the paid amount</div>
+              </div>
+
+              <div class="order-field" id="cancelRefundModeGroup">
+                <label for="cancelRefundModeSelect">Refund Mode</label>
+                <select id="cancelRefundModeSelect" class="order-select">
+                  <option value="CASH">💵 Cash</option>
+                  <option value="UPI">📱 UPI / GPay / PhonePe</option>
+                  <option value="CARD">💳 Card</option>
+                  <option value="BANK_TRANSFER">🏦 Bank Transfer</option>
+                </select>
+              </div>
+            </div>
           </div>
-          <div>
-            <div style="color:var(--text-muted);font-size:11px;">Total Amount</div>
-            <div style="font-weight:600;color:var(--text-primary);margin-top:2px;" id="dlvTotalSummary">₹0</div>
-          </div>
-          <div>
-            <div style="color:var(--text-muted);font-size:11px;">Already Paid</div>
-            <div style="font-weight:600;color:#4ADE80;margin-top:2px;" id="dlvPaidSummary">₹0</div>
-          </div>
-          <div>
-            <div style="color:var(--text-muted);font-size:11px;">Balance Due</div>
-            <div style="font-weight:700;color:#F87171;margin-top:2px;" id="dlvBalanceSummary">₹0</div>
+
+          <div id="cancelNoPaymentNotice" class="cancel-info-banner" style="display:none;">
+            No payment has been collected on this order (₹0 Paid) — no refund is required.
           </div>
         </div>
 
-        <!-- Receiver Name Field -->
-        <div class="order-field" style="margin:0;">
-          <label for="dlvReceiverName" style="display:flex;justify-content:space-between;font-weight:600;font-size:12px;">
-            <span>Receiver Name <span style="color:#EF4444">*</span></span>
-            <span style="font-weight:400;color:var(--text-muted);font-size:11px;">Person receiving garment</span>
-          </label>
-          <input type="text" id="dlvReceiverName" class="order-input" placeholder="e.g. Ananya Sharma or Courier / Relative" autocomplete="off" style="margin-top:4px;">
-          <div class="field-error" id="errDlvReceiverName" style="display:none;color:#EF4444;font-size:11px;margin-top:4px;">Receiver name is required</div>
+        <!-- Non-financial Operations Manager Notice -->
+        <div id="cancelOpsNotice" class="cancel-info-banner" style="display:none;">
+          Cancelling this order marks it as <strong>Cancelled</strong>. Any advance or refund settlement is tracked separately under billing.
         </div>
 
-        <!-- Discount Field -->
-        <div class="order-field" style="margin:0;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <label for="dlvOrderDiscount" style="margin:0;font-weight:600;font-size:12px;">Discount (₹)</label>
-            <span style="font-size:11px;color:var(--text-muted);">Optional deduction</span>
-          </div>
-          <div style="position:relative;margin-top:4px;">
-            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-weight:600;">₹</span>
-            <input type="number" id="dlvOrderDiscount" class="order-input" style="padding-left:26px;" min="0" step="1" placeholder="0.00" onwheel="this.blur()">
+        <!-- Cancellation Reason -->
+        <div class="order-field">
+          <label for="cancelReasonInput">Cancellation Reason <span style="font-weight:400;color:var(--text-muted);">(Optional)</span></label>
+          <input type="text" id="cancelReasonInput" maxlength="255" placeholder="e.g. Customer changed mind, delayed delivery, duplicate order…" autocomplete="off">
+          <div class="order-quick-chips" id="cancelReasonChips">
+            <button type="button" class="order-quick-chip" data-reason="Customer changed mind">Customer changed mind</button>
+            <button type="button" class="order-quick-chip" data-reason="Delivery timeline issue">Delivery timeline issue</button>
+            <button type="button" class="order-quick-chip" data-reason="Measurement / fabric issue">Measurement / fabric issue</button>
+            <button type="button" class="order-quick-chip" data-reason="Duplicate order">Duplicate order</button>
           </div>
         </div>
-
-        <!-- Amount Paid on Delivery Field -->
-        <div class="order-field" style="margin:0;">
-          <label for="dlvAmountPaid" style="display:flex;justify-content:space-between;font-weight:600;font-size:12px;">
-            <span>Amount Received at Delivery (₹)</span>
-            <span style="font-weight:400;color:var(--text-muted);font-size:11px;" id="dlvAmountHelp">Payment collected</span>
-          </label>
-          <div style="position:relative;margin-top:4px;">
-            <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text-muted);font-weight:600;">₹</span>
-            <input type="number" id="dlvAmountPaid" class="order-input" style="padding-left:26px;" min="0" step="1" placeholder="0.00" onwheel="this.blur()">
-          </div>
-          <!-- Live Feedback -->
-          <div id="dlvOrderLiveFeedback" style="display:none;font-size:12px;padding:6px 10px;border-radius:6px;margin-top:6px;font-weight:600;"></div>
-        </div>
-
-        <!-- Payment Mode Field -->
-        <div class="order-field" id="dlvPaymentModeContainer" style="margin:0;">
-          <label for="dlvPaymentMode" style="font-weight:600;font-size:12px;">Payment Mode</label>
-          <select id="dlvPaymentMode" class="order-select" style="margin-top:4px;">
-            <option value="CASH">💵 Cash</option>
-            <option value="UPI">📱 UPI / GPay / PhonePe</option>
-            <option value="CARD">💳 Card</option>
-            <option value="BANK_TRANSFER">🏦 Bank Transfer</option>
-          </select>
-        </div>
-
       </div>
-      <div class="order-modal-footer" style="display:flex;justify-content:flex-end;gap:8px;">
-        <button class="btn btn-ghost" id="cancelDeliveryConfirmBtn">Cancel</button>
-        <button class="btn btn-primary" id="submitDeliveryConfirmBtn" style="background:linear-gradient(135deg,#16a34a,#15803d);border:none;box-shadow:0 2px 10px rgba(22,163,74,0.3);">
-          ✓ Confirm Delivery
+
+      <div class="order-modal-footer">
+        <button type="button" class="btn btn-ghost" id="cancelOrderBackBtn">Keep Order</button>
+        <button type="button" class="btn btn-danger" id="confirmCancelOrderBtn">Confirm Cancel Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Delivery Confirmation Modal (Matches Order Take Popup) ───────── -->
+  <div class="order-modal-backdrop hidden" id="deliveryConfirmModalBackdrop">
+    <div class="erp-flow-modal" style="max-width:580px;" role="dialog" aria-modal="true" aria-labelledby="dlvConfirmTitle">
+      <div class="erp-flow-head">
+        <div class="erp-flow-title-row">
+          <span class="erp-flow-icon" aria-hidden="true">📦</span>
+          <div>
+            <h2 class="erp-flow-title" id="dlvConfirmTitle">Collect Payment &amp; Deliver</h2>
+            <p class="erp-flow-subtitle" id="dlvConfirmSubtitle">Order #ORD-XXXX</p>
+          </div>
+        </div>
+        <button type="button" class="erp-flow-close" id="closeDeliveryConfirmModalBtn" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
         </button>
+      </div>
+
+      <div class="erp-flow-body">
+
+        <!-- Section 1: Order & Receiver Details -->
+        <section class="erp-flow-section">
+          <div class="erp-flow-section-head">
+            <div class="erp-flow-section-title">
+              <span class="erp-flow-step">1</span>
+              <span>Order &amp; Receiver Details</span>
+            </div>
+            <span class="erp-flow-pill" id="dlvOrderSectionPill">Pending Due: ₹0</span>
+          </div>
+
+          <div style="font-size:12px;color:var(--text-secondary);">
+            Customer: <strong id="dlvCustomerSummary" style="color:var(--text-primary);">—</strong>
+          </div>
+
+          <!-- 3-Column Order Payment Summary Tiles -->
+          <div class="erp-flow-summary-grid" id="dlvOrderSummaryGrid">
+            <div class="erp-flow-summary-tile">
+              <span class="erp-flow-summary-label">Total Order</span>
+              <span class="erp-flow-summary-val" id="dlvTotalSummary">₹0</span>
+            </div>
+            <div class="erp-flow-summary-tile">
+              <span class="erp-flow-summary-label">Already Paid</span>
+              <span class="erp-flow-summary-val is-paid" id="dlvPaidSummary">₹0</span>
+            </div>
+            <div class="erp-flow-summary-tile">
+              <span class="erp-flow-summary-label">After Delivery</span>
+              <span class="erp-flow-summary-val is-due" id="dlvBalanceSummary">₹0</span>
+            </div>
+          </div>
+
+          <!-- Receiver Name Field -->
+          <div class="erp-flow-field">
+            <div class="erp-flow-field-head">
+              <label for="dlvReceiverName">Receiver Name <span class="req-star">*</span></label>
+              <span class="erp-flow-field-hint">Person receiving garment</span>
+            </div>
+            <input type="text" id="dlvReceiverName" class="erp-flow-input" placeholder="e.g. Ananya Sharma or Courier / Relative" autocomplete="off">
+            <div class="field-error" id="errDlvReceiverName" style="display:none;color:#EF4444;font-size:11px;margin-top:2px;">Receiver name is required</div>
+          </div>
+        </section>
+
+        <!-- Section 2: Separate Garment Units to Deliver (shown when > 1 unit) -->
+        <section class="erp-flow-section" id="dlvOrderUnitSection" style="display:none;">
+          <div class="erp-flow-section-head">
+            <div class="erp-flow-section-title">
+              <span class="erp-flow-step">2</span>
+              <span>Separate Garments / Units</span>
+            </div>
+            <span class="erp-flow-pill" id="dlvOrderUnitSectionPill">0 / 0 selected</span>
+          </div>
+          <div id="dlvOrderUnitSelectorBody"></div>
+        </section>
+
+        <!-- Section 2/3: Settlement & Payment Collection -->
+        <section class="erp-flow-section" id="dlvOrderSettlementSection">
+          <div class="erp-flow-section-head">
+            <div class="erp-flow-section-title">
+              <span class="erp-flow-step" id="dlvOrderSettlementStepBadge">2</span>
+              <span>Settlement &amp; Payment Collection</span>
+            </div>
+            <span class="erp-flow-pill" id="dlvOrderSettlementPill">Full Settlement</span>
+          </div>
+
+          <!-- Amount Paid on Delivery Field -->
+          <div class="erp-flow-field">
+            <div class="erp-flow-field-head">
+              <label for="dlvAmountPaid">Amount Received (₹)</label>
+              <span class="erp-flow-field-hint" id="dlvAmountHelp">At delivery</span>
+            </div>
+            <div class="erp-flow-input-wrap">
+              <span class="erp-flow-input-prefix" aria-hidden="true">₹</span>
+              <input type="number" id="dlvAmountPaid" class="erp-flow-input has-prefix" min="0" step="1" placeholder="0.00" onwheel="this.blur()">
+            </div>
+            <div class="erp-flow-chips" id="dlvOrderQuickChips" role="group" aria-label="Quick payment presets">
+              <button type="button" class="erp-flow-chip" data-dlv-amt-mode="zero">₹0 Now</button>
+              <button type="button" class="erp-flow-chip" data-dlv-amt-mode="selected" style="display:none;">Selected</button>
+              <button type="button" class="erp-flow-chip" data-dlv-amt-mode="half">50%</button>
+              <button type="button" class="erp-flow-chip" data-dlv-amt-mode="full">Full Balance</button>
+            </div>
+          </div>
+
+          <!-- Payment Mode Field -->
+          <div class="erp-flow-field" id="dlvPaymentModeContainer">
+            <label for="dlvPaymentMode">Payment Type / Method</label>
+            <select id="dlvPaymentMode" class="erp-flow-select">
+              <option value="CASH">💵 Cash</option>
+              <option value="UPI">📱 UPI / GPay / PhonePe</option>
+              <option value="CARD">💳 Card</option>
+              <option value="BANK_TRANSFER">🏦 Bank Transfer</option>
+            </select>
+          </div>
+
+          <!-- Live Feedback -->
+          <div id="dlvOrderLiveFeedback" class="erp-flow-feedback" style="display:none;"></div>
+        </section>
+
+      </div>
+
+      <div class="erp-flow-footer">
+        <div class="erp-flow-footer-summary" id="dlvOrderFooterSummary">
+          <span>Enter receiver name &amp; amount</span>
+        </div>
+        <div class="erp-flow-footer-actions">
+          <button type="button" class="btn btn-ghost" id="cancelDeliveryConfirmBtn">Cancel</button>
+          <button type="button" class="erp-flow-confirm-btn" id="submitDeliveryConfirmBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            <span id="submitDeliveryConfirmLabel">Confirm Delivery</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>

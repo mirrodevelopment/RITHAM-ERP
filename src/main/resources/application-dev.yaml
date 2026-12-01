@@ -1,13 +1,13 @@
-# ── Dev profile overrides (H2 In-Memory with PostgreSQL Dialect) ───────────────
+# ── Dev profile overrides (Local PostgreSQL) ──────────────────────────────────
 spring:
   datasource:
-    url: jdbc:h2:file:./data/ritham_erp;MODE=PostgreSQL;DB_CLOSE_ON_EXIT=FALSE;DATABASE_TO_LOWER=TRUE
-    username: sa
-    password: 
-    driver-class-name: org.h2.Driver
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:ritham_erp}}
+    username: ${DB_USERNAME:ritham}
+    password: ${DB_PASSWORD:ritham123}
+    driver-class-name: org.postgresql.Driver
   jpa:
     show-sql: true
-    database-platform: org.hibernate.dialect.H2Dialect
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -25,5 +25,7 @@ logging:
     org.hibernate.orm.jdbc.bind: TRACE
 
 app:
+  quick-login:
+    enabled: true
   migration:
     tesseract-data-path: D:/ritham-erp/tessdata

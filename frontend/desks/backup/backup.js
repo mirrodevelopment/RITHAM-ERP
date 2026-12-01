@@ -16,6 +16,7 @@ document.addEventListener('DOMContentLoaded', () => {
     subtitle: 'PostgreSQL snapshots, external redundancy & disaster recovery archives',
   });
   Sidebar.init({ activePage: 'backup' });
+  Sidebar.bindBottomNav(document.getElementById('bkpBottomNav'));
 
   // ── State ─────────────────────────────────────────────────────────────────
   const ACTIVE_LOCATION_STORAGE_KEY = 'ritham_backup_active_location';
@@ -35,6 +36,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const openPlaybookBtn           = document.getElementById('openPlaybookBtn');
   const backupSearchInput         = document.getElementById('backupSearchInput');
   const backupTableBody           = document.getElementById('backupTableBody');
+  const backupMobileCards         = document.getElementById('backupMobileCards');
   const tableResultSummary        = document.getElementById('tableResultSummary');
   const totalFilesCountBadge      = document.getElementById('totalFilesCountBadge');
   const overallStatusBadge        = document.getElementById('overallStatusBadge');
@@ -161,7 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const testWriteResult           = document.getElementById('testWriteResult');
   const setAsDefaultCheckbox      = document.getElementById('setAsDefaultCheckbox');
   const browseSystemFolderBtn     = document.getElementById('browseSystemFolderBtn');
-  const systemFolderPicker         = document.getElementById('systemFolderPicker');
+  const toggleHostFolderListBtn   = document.getElementById('toggleHostFolderListBtn');
   const quickFolderChips          = document.getElementById('quickFolderChips');
   const recentFoldersSection      = document.getElementById('recentFoldersSection');
   const recentFolderChips         = document.getElementById('recentFolderChips');
@@ -445,12 +447,15 @@ document.addEventListener('DOMContentLoaded', () => {
       diagSpaceBadge.textContent = 'Drive Offline';
     }
 
-    // 2. Latest Snapshot Card
+    // 2. Latest Snapshot Card (includes last successful backup date & time)
     const latest = data.latestBackup;
     if (latest) {
       latestSnapshotAge.textContent = latest.ageText || 'Recently';
-      latestSnapshotFile.textContent = latest.fileName;
-      latestSnapshotFile.title = latest.fileName;
+      const lastTimestamp = latest.modifiedTime
+        ? latest.modifiedTime.replace('T', ' ').substring(0, 16)
+        : '';
+      latestSnapshotFile.textContent = lastTimestamp ? `${latest.fileName} • ${lastTimestamp}` : latest.fileName;
+      latestSnapshotFile.title = lastTimestamp ? `${latest.fileName} (${lastTimestamp})` : latest.fileName;
       latestSnapshotBadge.className = 'badge badge-success';
       latestSnapshotBadge.textContent = `Verified (${latest.sizeMB} MB)`;
     } else {
@@ -584,6 +589,9 @@ document.addEventListener('DOMContentLoaded', () => {
       renderTable();
     } catch (err) {
       console.error('Failed to load backup files:', err);
+      if (backupMobileCards) {
+        backupMobileCards.innerHTML = `<div class="bkp-mobile-empty" style="color:var(--status-delayed, #ef4444);">Failed to load backup archives from ${Utils.escapeHtml(activeLocation || 'target location')}.</div>`;
+      }
       backupTableBody.innerHTML = `
         <tr>
           <td colspan="7" style="text-align: center; padding: 30px; color: var(--status-delayed, #ef4444);">
@@ -594,7 +602,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  // ── Render Backup Archives Table ──────────────────────────────────────────
+  // ── Render Backup Archives Table & Mobile Cards ───────────────────────────
   function renderTable() {
     let filtered = [...backupFiles];
 
@@ -610,6 +618,18 @@ document.addEventListener('DOMContentLoaded', () => {
     tableResultSummary.textContent = `Showing ${filtered.length} of ${backupFiles.length} archives in ${activeCategory}`;
 
     if (filtered.length === 0) {
+      if (backupMobileCards) {
+        backupMobileCards.innerHTML = `
+          <div class="bkp-mobile-empty">
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin: 0 auto 10px; color: var(--text-muted); display: block;">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+            </svg>
+            <div style="font-weight: 700; font-size: 13px; color: var(--text-primary);">No backup archives found in this location</div>
+            <div style="font-size: 11.5px; margin-top: 4px; color: var(--text-muted);">Click "Run Backup Now" to create a complete snapshot.</div>
+          </div>
+        `;
+      }
       backupTableBody.innerHTML = `
         <tr>
           <td colspan="7" style="text-align: center; padding: 48px; color: var(--text-muted);">
@@ -623,6 +643,47 @@ document.addEventListener('DOMContentLoaded', () => {
         </tr>
       `;
       return;
+    }
+
+    if (backupMobileCards) {
+      backupMobileCards.innerHTML = filtered.map(f => {
+        let badgeClass = 'badge-daily';
+        if (f.category === 'Weekly') badgeClass = 'badge-weekly';
+        if (f.category === 'Monthly') badgeClass = 'badge-monthly';
+        if (f.category === 'Uploads') badgeClass = 'badge-uploads';
+        const formattedDate = f.modifiedTime ? f.modifiedTime.replace('T', ' ').substring(0, 16) : '--';
+        return `
+          <div class="bkp-mobile-card">
+            <div class="bkp-mcard-top">
+              <span class="bkp-mcard-file">${Utils.escapeHtml(f.fileName)}</span>
+              <span class="category-badge ${badgeClass}">${Utils.escapeHtml(f.category)}</span>
+            </div>
+            <div class="bkp-mcard-meta">
+              <span><strong>${f.sizeMB} MB</strong></span>
+              <span>${Utils.escapeHtml(formattedDate)}</span>
+              <span class="badge badge-success" style="font-size:10px; padding:2px 6px;">Verified</span>
+            </div>
+            <div class="bkp-mcard-actions">
+              <button type="button" class="bkp-mcard-btn bkp-mcard-btn--primary restore-action-btn" data-category="${Utils.escapeHtml(f.category)}" data-file="${Utils.escapeHtml(f.fileName)}">Restore / Test</button>
+              <button type="button" class="bkp-mcard-btn download-btn" data-category="${Utils.escapeHtml(f.category)}" data-file="${Utils.escapeHtml(f.fileName)}">Download</button>
+              <button type="button" class="bkp-mcard-btn verify-btn" data-category="${Utils.escapeHtml(f.category)}" data-file="${Utils.escapeHtml(f.fileName)}">Verify TOC</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      backupMobileCards.querySelectorAll('.restore-action-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const found = backupFiles.find(b => b.fileName === btn.dataset.file && b.category === btn.dataset.category);
+          openImportModal(found || { fileName: btn.dataset.file, category: btn.dataset.category });
+        });
+      });
+      backupMobileCards.querySelectorAll('.download-btn').forEach(btn => {
+        btn.addEventListener('click', () => downloadBackupFile(btn.dataset.category, btn.dataset.file));
+      });
+      backupMobileCards.querySelectorAll('.verify-btn').forEach(btn => {
+        btn.addEventListener('click', () => openVerifyModal(btn.dataset.category, btn.dataset.file));
+      });
     }
 
     const rows = filtered.map(f => {
@@ -822,6 +883,10 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   async function executeManualBackup() {
+    if (!Auth.hasRole(ROLES.ADMIN)) {
+      Toast.error('Administrator authentication required to run a backup.');
+      return;
+    }
     backupExecutionSpinner.style.display = 'block';
     backupExecutionResult.style.display = 'none';
     confirmRunBackupBtn.disabled = true;
@@ -1209,17 +1274,75 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  if (browseSystemFolderBtn && serverFolderBrowserPanel) {
-    browseSystemFolderBtn.addEventListener('click', () => {
-      const isVisible = serverFolderBrowserPanel.style.display !== 'none';
-      if (isVisible) {
-        serverFolderBrowserPanel.style.display = 'none';
-        return;
-      }
-      serverFolderBrowserPanel.style.display = 'block';
+  function applyPickedFolderToModal(pickedPath) {
+    if (!pickedPath) return;
+    if (customLocationInput) {
+      customLocationInput.value = pickedPath;
+    }
+    if (detectedDrivesGrid) {
+      const upperPicked = pickedPath.toUpperCase();
+      detectedDrivesGrid.querySelectorAll('.drive-card').forEach(card => {
+        const letter = (card.dataset.letter || '').toUpperCase();
+        card.classList.toggle('selected', Boolean(letter) && upperPicked.startsWith(letter));
+      });
+    }
+    if (serverFolderBrowserPanel) {
+      serverFolderBrowserPanel.style.display = 'none';
+    }
+    renderFolderSuggestions(pickedPath);
+    handleTestWriteAccess();
+  }
+
+  function toggleInlineHostFolderBrowser(forceOpen = false) {
+    if (!serverFolderBrowserPanel) return;
+    const isVisible = serverFolderBrowserPanel.style.display !== 'none';
+    if (isVisible && !forceOpen) {
+      serverFolderBrowserPanel.style.display = 'none';
+      return;
+    }
+    serverFolderBrowserPanel.style.display = 'block';
+    const cur = customLocationInput ? customLocationInput.value.trim() : '';
+    const driveStart = cur.length >= 2 ? `${cur.substring(0, 2)}\\` : '';
+    loadServerDirectories(driveStart);
+  }
+
+  if (toggleHostFolderListBtn) {
+    toggleHostFolderListBtn.addEventListener('click', () => {
+      toggleInlineHostFolderBrowser(false);
+    });
+  }
+
+  if (browseSystemFolderBtn) {
+    const defaultBrowseHtml = browseSystemFolderBtn.innerHTML;
+    browseSystemFolderBtn.addEventListener('click', async () => {
       const cur = customLocationInput ? customLocationInput.value.trim() : '';
-      const driveStart = cur.length >= 2 ? `${cur.substring(0, 2)}\\` : '';
-      loadServerDirectories(driveStart);
+      browseSystemFolderBtn.disabled = true;
+      browseSystemFolderBtn.textContent = 'Selecting in Windows...';
+      if (testWriteResult) {
+        testWriteResult.style.display = 'block';
+        testWriteResult.innerHTML = '<span style="color: #93c5fd; font-size:12.5px;">📁 Windows Explorer folder picker opened — choose a folder and click Select Folder (or Cancel).</span>';
+      }
+      try {
+        const pickerUrl = cur
+          ? `${API.BACKUP_NATIVE_PICKER}?initialPath=${encodeURIComponent(cur)}`
+          : API.BACKUP_NATIVE_PICKER;
+        const res = await Api.post(pickerUrl);
+        if (res && res.picked && res.selectedPath) {
+          applyPickedFolderToModal(res.selectedPath);
+          Toast.success(`Selected folder: ${res.selectedPath}`);
+        } else if (res && res.supported === false) {
+          if (res.message) Toast.info(res.message);
+          toggleInlineHostFolderBrowser(true);
+        } else {
+          await handleTestWriteAccess();
+        }
+      } catch (err) {
+        Toast.error(err.message || 'Could not open system folder picker');
+        toggleInlineHostFolderBrowser(true);
+      } finally {
+        browseSystemFolderBtn.disabled = false;
+        browseSystemFolderBtn.innerHTML = defaultBrowseHtml;
+      }
     });
   }
 
@@ -1459,8 +1582,12 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
 
-  async function handleDumpFileUpload(file) {
+  async function handleDumpFileUpload(file, skipOverwriteCheck = false) {
     if (!file) return;
+    if (!Auth.hasRole(ROLES.ADMIN)) {
+      Toast.error('Administrator authentication required to import backups.');
+      return;
+    }
     const lowerName = file.name.toLowerCase();
     if (!lowerName.endsWith('.dump') && !lowerName.endsWith('.sql')) {
       Toast.error('Please select a valid PostgreSQL (.dump) or H2 snapshot (.sql) backup file');
@@ -1470,6 +1597,25 @@ document.addEventListener('DOMContentLoaded', () => {
     if (file.size > 500 * 1024 * 1024) {
       Toast.error('File size exceeds maximum allowed upload limit (500 MB)');
       return;
+    }
+
+    if (!skipOverwriteCheck) {
+      const existing = (allRepositoryFiles || []).find(
+        b => String(b.fileName || '').toLowerCase() === lowerName
+      );
+      if (existing && typeof Modal?.confirm === 'function') {
+        Modal.confirm(
+          `A backup archive named "${file.name}" already exists in this repository. Overwrite the existing archive?`,
+          () => handleDumpFileUpload(file, true),
+          {
+            title: 'Confirm Overwrite Existing Backup',
+            confirmText: 'Overwrite Archive',
+            danger: true
+          }
+        );
+        if (externalDumpFileInput) externalDumpFileInput.value = '';
+        return;
+      }
     }
 
     isUploadingDump = true;
@@ -1489,9 +1635,11 @@ document.addEventListener('DOMContentLoaded', () => {
       const headers = {};
       const token = Storage.getToken();
       if (token) headers['Authorization'] = `Bearer ${token}`;
-      const activeBranchIdHeader = Storage.getActiveBranchId();
-      if (activeBranchIdHeader && activeBranchIdHeader !== 'ALL') {
-        headers[APP.BRANCH_HEADER || 'X-Branch-Id'] = String(activeBranchIdHeader);
+      const branchHeader = typeof Storage.getActiveBranchHeaderValue === 'function'
+        ? Storage.getActiveBranchHeaderValue()
+        : null;
+      if (branchHeader) {
+        headers[APP.BRANCH_HEADER || 'X-Branch-Id'] = branchHeader;
       }
 
       if (uploadProgressBar) uploadProgressBar.style.width = '75%';

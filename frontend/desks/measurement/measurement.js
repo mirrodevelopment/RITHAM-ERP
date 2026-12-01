@@ -11,16 +11,36 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   Sidebar.init({ activePage: 'measurement' });
   Header.init({ title: 'Customer Measurements', subtitle: 'Garment Profiles by Mobile Number' });
+  Sidebar.bindBottomNav?.(document.getElementById('msrBottomNav'));
 
   let allRecords = [];
   let currentFilter = 'ALL';
+  let currentSort = 'UPDATED_DESC';
+  let msrCurrentPage = 1;
+  let msrPageSize = 10;
   let searchTimer = null;
   let lookupTimer = null;
+  let _isLoadingRecords = false;
+  let _recordsHasLoaded = false;
 
   const gridEl       = document.getElementById('msrCardsGrid');
+  const paginationEl = document.getElementById('msrPagination');
   const searchInput  = document.getElementById('msrSearchInput');
+  const sortSelect   = document.getElementById('msrSortSelect');
   const refreshBtn   = document.getElementById('refreshBtn');
   const newBtn       = document.getElementById('newMeasurementBtn');
+
+  function closeAllMsrMobileMenus(exceptMenu = null) {
+    document.querySelectorAll('.msr-mcard-menu:not(.hidden)').forEach(menu => {
+      if (menu !== exceptMenu) menu.classList.add('hidden');
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.msr-mcard-more-wrap')) {
+      closeAllMsrMobileMenus();
+    }
+  });
 
   // Sheet View Modal
   const sheetModalBackdrop = document.getElementById('printSheetModalBackdrop');
@@ -43,8 +63,60 @@ document.addEventListener('DOMContentLoaded', async () => {
   const lookupStatus     = document.getElementById('custLookupStatus');
   const blousePanel      = document.getElementById('modalBlousePanel');
   const chudiPanel       = document.getElementById('modalChudiPanel');
+  const frockPanel       = document.getElementById('modalFrockPanel');
+  const halfSareePanel   = document.getElementById('modalHalfSareePanel');
   const clearBlouseBtn   = document.getElementById('clearModalBlouseBtn');
   const clearChudiBtn    = document.getElementById('clearModalChudiBtn');
+  const clearFrockBtn    = document.getElementById('clearModalFrockBtn');
+  const clearHalfSareeBtn= document.getElementById('clearModalHalfSareeBtn');
+
+  if (typeof Utils !== 'undefined' && Utils.renderChudiFormatMeasurementFields) {
+    Utils.renderChudiFormatMeasurementFields('modalFrockGrid', 'frock', 'measurement');
+    Utils.renderChudiFormatMeasurementFields('modalHalfSareeGrid', 'half_saree', 'measurement');
+  }
+
+  const MSR_PANELS = {
+    BLOUSE: {
+      panel: blousePanel,
+      clearBtn: clearBlouseBtn,
+      selector: '#modalBlousePanel input[data-garment="blouse"]',
+      tagCls: 'tag-blouse',
+      label: '👗 Blouse',
+      cardTag: '👗 Blouse (20 Specs)',
+      sheetTag: '👗 Blouse Tailoring Specification',
+    },
+    CHUDI: {
+      panel: chudiPanel,
+      clearBtn: clearChudiBtn,
+      selector: '#modalChudiPanel input[data-garment="chudi"]',
+      tagCls: 'tag-chudi',
+      label: '👘 Chudi',
+      cardTag: '👘 Chudi (20 Specs)',
+      sheetTag: '👘 Chudi Tailoring Specification',
+    },
+    FROCK: {
+      panel: frockPanel,
+      clearBtn: clearFrockBtn,
+      selector: '#modalFrockPanel input[data-garment="frock"]',
+      tagCls: 'tag-frock',
+      label: '🎀 Frock',
+      cardTag: '🎀 Frock (20 Specs)',
+      sheetTag: '🎀 Frock Tailoring Specification',
+    },
+    HALF_SAREE: {
+      panel: halfSareePanel,
+      clearBtn: clearHalfSareeBtn,
+      selector: '#modalHalfSareePanel input[data-garment="half_saree"]',
+      tagCls: 'tag-half-saree',
+      label: '🥻 Half Saree',
+      cardTag: '🥻 Half Saree (20 Specs)',
+      sheetTag: '🥻 Half Saree Tailoring Specification',
+    },
+  };
+
+  function getMsrPanelConfig(garmentType) {
+    return MSR_PANELS[String(garmentType || 'BLOUSE').toUpperCase()] || MSR_PANELS.CHUDI;
+  }
 
   function closeSheetModal() {
     sheetModalBackdrop?.classList.add('hidden');
@@ -70,11 +142,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.print();
   });
 
-  // Toggle Blouse / Chudi panels in modal
+  // Toggle Blouse / Chudi / Frock panels in modal
   function updateModalGarmentPanels() {
-    const isBlouse = modalGarmentType.value === 'BLOUSE';
-    if (blousePanel) blousePanel.style.display = isBlouse ? 'block' : 'none';
-    if (chudiPanel)  chudiPanel.style.display  = isBlouse ? 'none' : 'block';
+    const selected = String(modalGarmentType.value || 'BLOUSE').toUpperCase();
+    Object.entries(MSR_PANELS).forEach(([gType, cfg]) => {
+      if (cfg.panel) cfg.panel.style.display = selected === gType ? 'block' : 'none';
+    });
   }
   modalGarmentType?.addEventListener('change', () => {
     updateModalGarmentPanels();
@@ -83,12 +156,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
-  clearBlouseBtn?.addEventListener('click', () => {
-    document.querySelectorAll('#modalBlousePanel input[data-garment="blouse"]').forEach(inp => inp.value = '');
-  });
-
-  clearChudiBtn?.addEventListener('click', () => {
-    document.querySelectorAll('#modalChudiPanel input[data-garment="chudi"]').forEach(inp => inp.value = '');
+  Object.values(MSR_PANELS).forEach(cfg => {
+    cfg.clearBtn?.addEventListener('click', () => {
+      document.querySelectorAll(cfg.selector).forEach(inp => inp.value = '');
+    });
   });
 
   // Mobile number lookup in Record modal
@@ -145,14 +216,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   function populateModalMeasurements(garmentType, measurements = {}, notes = '') {
-    if (modalGarmentType) modalGarmentType.value = garmentType;
+    const gUpper = String(garmentType || 'BLOUSE').toUpperCase();
+    if (modalGarmentType && MSR_PANELS[gUpper]) modalGarmentType.value = gUpper;
     if (modalNotes) modalNotes.value = (notes && !notes.includes('Order #') && !notes.includes('Auto-synced')) ? notes : '';
     updateModalGarmentPanels();
 
-    const normalized = Utils.normalizeMeasurementMap(garmentType, measurements);
-    const selector = garmentType === 'BLOUSE'
-      ? '#modalBlousePanel input[data-garment="blouse"]'
-      : '#modalChudiPanel input[data-garment="chudi"]';
+    const normalized = Utils.normalizeMeasurementMap(gUpper, measurements);
+    const { selector } = getMsrPanelConfig(gUpper);
 
     document.querySelectorAll(selector).forEach(input => {
       const key = input.getAttribute('data-key');
@@ -162,9 +232,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   function collectModalMeasurements(garmentType) {
     const measurements = {};
-    const selector = garmentType === 'BLOUSE'
-      ? '#modalBlousePanel input[data-garment="blouse"]'
-      : '#modalChudiPanel input[data-garment="chudi"]';
+    const { selector } = getMsrPanelConfig(garmentType);
 
     document.querySelectorAll(selector).forEach(input => {
       const val = input.value.trim();
@@ -255,61 +323,99 @@ document.addEventListener('DOMContentLoaded', async () => {
   });
 
   // ── Load Measurement Records Directly Linked by Mobile & Name ──────────
-  async function loadRecords() {
-    gridEl.innerHTML = `
-      <div style="grid-column:1/-1;padding:48px;text-align:center;color:var(--text-muted);">
-        <div class="spinner" style="margin:0 auto 12px;width:26px;height:26px;border:2px solid rgba(255,255,255,0.1);border-top-color:#818CF8;border-radius:50%;animation:spin 0.7s linear infinite;"></div>
-        Loading customer tailoring measurement profiles…
-      </div>
-    `;
+  async function loadRecords(silent = false) {
+    if (_isLoadingRecords) return;
+    _isLoadingRecords = true;
+    if (!silent || !_recordsHasLoaded) {
+      if (paginationEl) paginationEl.innerHTML = '';
+      gridEl.innerHTML = `
+        <div style="grid-column:1/-1;padding:48px;text-align:center;color:var(--text-muted);">
+          <div class="spinner" style="margin:0 auto 12px;width:26px;height:26px;border:2px solid rgba(255,255,255,0.1);border-top-color:#818CF8;border-radius:50%;animation:spin 0.7s linear infinite;"></div>
+          Loading customer tailoring measurement profiles…
+        </div>
+      `;
+    }
 
     try {
       const data = await Api.get(`${API.MEASUREMENTS}?size=250&sortBy=updatedAt&sortDir=desc`);
       const records = data?.content ?? data ?? [];
 
       allRecords = records.filter(r => r && r.measurements && Object.keys(r.measurements).length > 0);
+      _recordsHasLoaded = true;
 
       updateStats();
       renderCards();
     } catch (err) {
-      gridEl.innerHTML = `
-        <div style="grid-column:1/-1;padding:48px;text-align:center;color:var(--text-muted);">
-          <div style="font-size:24px;margin-bottom:8px;">⚠️</div>
-          <div style="font-weight:600;color:var(--text-primary);margin-bottom:4px;">Failed to load measurement records</div>
-          <div style="font-size:12px;">${err.message || 'Please verify connection and retry'}</div>
-        </div>
-      `;
+      if (!silent || !_recordsHasLoaded) {
+        if (paginationEl) paginationEl.innerHTML = '';
+        gridEl.innerHTML = `
+          <div style="grid-column:1/-1;padding:48px;text-align:center;color:var(--text-muted);">
+            <div style="font-size:24px;margin-bottom:8px;">⚠️</div>
+            <div style="font-weight:600;color:var(--text-primary);margin-bottom:4px;">Failed to load measurement records</div>
+            <div style="font-size:12px;">${err.message || 'Please verify connection and retry'}</div>
+          </div>
+        `;
+      }
+    } finally {
+      _isLoadingRecords = false;
     }
   }
 
   // ── Stats update ──────────────────────────────────────────────────────
   function updateStats() {
-    const total  = allRecords.length;
-    const blouse = allRecords.filter(r => r.garmentType === 'BLOUSE').length;
-    const chudi  = allRecords.filter(r => r.garmentType === 'CHUDI').length;
+    const total     = allRecords.length;
+    const blouse    = allRecords.filter(r => r.garmentType === 'BLOUSE').length;
+    const chudi     = allRecords.filter(r => r.garmentType === 'CHUDI').length;
+    const frock     = allRecords.filter(r => r.garmentType === 'FROCK').length;
+    const halfSaree = allRecords.filter(r => r.garmentType === 'HALF_SAREE').length;
 
     document.getElementById('statTotalProfiles').textContent  = total;
     document.getElementById('statBlouseProfiles').textContent = blouse;
     document.getElementById('statChudiProfiles').textContent  = chudi;
+    const statFrock = document.getElementById('statFrockProfiles');
+    if (statFrock) statFrock.textContent = frock;
+    const statHalfSaree = document.getElementById('statHalfSareeProfiles');
+    if (statHalfSaree) statHalfSaree.textContent = halfSaree;
 
     document.getElementById('countAll').textContent    = total;
     document.getElementById('countBlouse').textContent = blouse;
     document.getElementById('countChudi').textContent  = chudi;
+    const countFrock = document.getElementById('countFrock');
+    if (countFrock) countFrock.textContent = frock;
+    const countHalfSaree = document.getElementById('countHalfSaree');
+    if (countHalfSaree) countHalfSaree.textContent = halfSaree;
   }
 
-  // ── Render Cards (Customer Profile Based, No Order ID, No Lining) ─────
+  function sortRecords(list) {
+    const arr = [...list];
+    if (currentSort === 'NAME_ASC') {
+      arr.sort((a, b) => String(a.customerName || '').localeCompare(String(b.customerName || '')));
+    } else if (currentSort === 'SPECS_DESC') {
+      arr.sort((a, b) => Object.keys(b.measurements || {}).length - Object.keys(a.measurements || {}).length);
+    } else {
+      arr.sort((a, b) => {
+        const ta = new Date(a.updatedAt || a.createdAt || 0).getTime();
+        const tb = new Date(b.updatedAt || b.createdAt || 0).getTime();
+        return tb - ta;
+      });
+    }
+    return arr;
+  }
+
+  // ── Render Cards (Customer Profile Based, Paginated) ──────────────────
   function renderCards() {
     const query = (searchInput?.value || '').toLowerCase().trim();
 
     let filtered = allRecords.filter(r => {
-      if (currentFilter === 'BLOUSE' && r.garmentType !== 'BLOUSE') return false;
-      if (currentFilter === 'CHUDI'  && r.garmentType !== 'CHUDI')  return false;
+      if (currentFilter !== 'ALL' && (r.garmentType || '').toUpperCase() !== currentFilter) return false;
 
       if (!query) return true;
       return (r.customerName   || '').toLowerCase().includes(query) ||
              (r.customerMobile || '').includes(query) ||
              (r.notes          || '').toLowerCase().includes(query);
     });
+
+    filtered = sortRecords(filtered);
 
     if (filtered.length === 0) {
       gridEl.innerHTML = `
@@ -319,63 +425,100 @@ document.addEventListener('DOMContentLoaded', async () => {
           <div style="font-size:12px;">${query ? `No customer match for "${Utils.escapeHtml(query)}"` : 'Record customer measurements using the button above.'}</div>
         </div>
       `;
+      if (paginationEl) paginationEl.innerHTML = '';
       return;
     }
 
-    gridEl.innerHTML = filtered.map(r => {
-      const isBlouse = r.garmentType === 'BLOUSE';
-      const badgeCls = isBlouse ? 'tag-blouse' : 'tag-chudi';
-      const badgeTxt = isBlouse ? '👗 Blouse (19 Specs)' : '👘 Chudi (18 Specs)';
+    const totalItems = filtered.length;
+    const totalPages = Math.max(1, Math.ceil(totalItems / msrPageSize));
+    if (msrCurrentPage > totalPages) msrCurrentPage = totalPages;
+    if (msrCurrentPage < 1) msrCurrentPage = 1;
+    const startIdx = (msrCurrentPage - 1) * msrPageSize;
+    const pageRecords = filtered.slice(startIdx, startIdx + msrPageSize);
+
+    gridEl.innerHTML = pageRecords.map(r => {
+      const cfg = getMsrPanelConfig(r.garmentType);
+      const badgeCls = cfg.tagCls;
       const measurements = Utils.normalizeMeasurementMap(r.garmentType, r.measurements || {});
       const entries = Object.entries(measurements);
-      
+      const badgeTxt = `${cfg.label} (${entries.length} Specs)`;
+      const mobileRaw = String(r.customerMobile || '').trim();
+      const telHref = mobileRaw ? `tel:${encodeURIComponent(mobileRaw.replace(/\s+/g, ''))}` : '';
+
       const cleanNote = (r.notes && !r.notes.includes('Order #') && !r.notes.includes('Auto-synced')) ? r.notes : null;
 
       const specGridHtml = entries.length > 0 ? `
-        <div class="msr-specs-grid">
-          ${entries.slice(0, 12).map(([k, v]) => `
-            <div class="msr-spec-cell">
-              <span class="msr-spec-k">${Utils.escapeHtml(k)}</span>
-              <span class="msr-spec-v" title="${Utils.escapeHtml(v)}">${Utils.escapeHtml(v)}</span>
+        <div class="msr-specs-wrap">
+          <div class="msr-specs-inner">
+            <div class="msr-specs-grid">
+              ${entries.slice(0, 12).map(([k, v], idx) => `
+                <div class="msr-spec-cell${idx >= 8 ? ' msr-spec-cell--extra' : ''}">
+                  <span class="msr-spec-k">${Utils.escapeHtml(k)}</span>
+                  <span class="msr-spec-v" title="${Utils.escapeHtml(v)}">${Utils.escapeHtml(v)}</span>
+                </div>
+              `).join('')}
+              ${entries.length > 12 ? `
+                <div class="msr-spec-cell msr-spec-more-desktop" style="background:rgba(129,140,248,0.1);border-color:rgba(129,140,248,0.2);align-items:center;justify-content:center;">
+                  <span style="font-size:10px;font-weight:700;color:#818CF8;">+${entries.length - 12} MORE</span>
+                </div>
+              ` : ''}
             </div>
-          `).join('')}
-          ${entries.length > 12 ? `
-            <div class="msr-spec-cell" style="background:rgba(129,140,248,0.1);border-color:rgba(129,140,248,0.2);align-items:center;justify-content:center;">
-              <span style="font-size:10px;font-weight:700;color:#818CF8;">+${entries.length - 12} MORE</span>
-            </div>
-          ` : ''}
+            ${entries.length > 8 ? `
+              <button type="button" class="msr-more-link" data-msr-action="sheet" data-id="${r.id}">+${entries.length - 8} More</button>
+            ` : ''}
+          </div>
+          <button type="button" class="msr-mcard-chevron" data-msr-action="sheet" data-id="${r.id}" aria-label="Open specification sheet">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
         </div>
       ` : `<div style="font-size:12px;color:var(--text-muted);font-style:italic;">No specs recorded</div>`;
 
       return `
-        <div class="msr-card">
+        <div class="msr-card" data-id="${r.id}">
           <div class="msr-card-head">
-            <div>
-              <div class="msr-card-customer" style="font-size:15px;font-weight:700;color:var(--text-primary);">${Utils.escapeHtml(r.customerName || 'Customer')}</div>
-              <div class="msr-card-meta" style="margin-top:4px;">
-                <span style="font-family:monospace;font-weight:600;color:#818CF8;">📱 ${Utils.escapeHtml(r.customerMobile)}</span>
+            <div style="min-width:0;flex:1;">
+              <div class="msr-card-customer">${Utils.escapeHtml(r.customerName || 'Customer')}</div>
+              <div class="msr-card-meta">
+                <span style="font-family:monospace;font-weight:600;color:#6366F1;">📱 ${Utils.escapeHtml(r.customerMobile)}</span>
                 ${cleanNote ? `<span>•</span><span style="font-size:11px;color:var(--text-muted);">${Utils.escapeHtml(cleanNote)}</span>` : ''}
               </div>
             </div>
-            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+            <div class="msr-card-head-right">
               <span class="garment-tag ${badgeCls}">${badgeTxt}</span>
+              <div class="msr-mcard-more-wrap">
+                <button type="button" class="msr-mcard-more-btn" aria-label="More options for ${Utils.escapeHtml(r.customerName || 'Customer')}">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <circle cx="12" cy="5" r="1.8"></circle>
+                    <circle cx="12" cy="12" r="1.8"></circle>
+                    <circle cx="12" cy="19" r="1.8"></circle>
+                  </svg>
+                </button>
+                <div class="msr-mcard-menu hidden" role="menu">
+                  <button type="button" class="msr-mcard-menu-item" role="menuitem" data-msr-action="sheet" data-id="${r.id}">Spec Sheet</button>
+                  <button type="button" class="msr-mcard-menu-item" role="menuitem" data-msr-action="edit" data-id="${r.id}">Edit Measurements</button>
+                  <button type="button" class="msr-mcard-menu-item" role="menuitem" data-msr-action="copy" data-id="${r.id}">Copy Specs</button>
+                  ${telHref ? `<a class="msr-mcard-menu-item" role="menuitem" href="${telHref}">Call Customer</a>` : ''}
+                </div>
+              </div>
             </div>
           </div>
 
           ${specGridHtml}
 
           <div class="msr-card-footer">
-            <span style="font-size:11px;color:var(--text-muted);">
+            <span style="font-size:11.5px;color:var(--text-muted);">
               📅 Updated: ${Utils.formatDate(r.updatedAt || r.createdAt)}
             </span>
-            <div style="display:flex;gap:6px;">
-              <button class="msr-btn" onclick="window.copySpecs('${r.id}')" title="Copy specs to clipboard">
+            <div class="msr-card-actions">
+              <button type="button" class="msr-btn" data-msr-action="copy" data-id="${r.id}" title="Copy specs to clipboard">
                 📋 Copy
               </button>
-              <button class="msr-btn" onclick="window.editCustomerMeasurement('${r.id}')" title="Edit customer measurements">
+              <button type="button" class="msr-btn" data-msr-action="edit" data-id="${r.id}" title="Edit customer measurements">
                 ✏️ Edit
               </button>
-              <button class="msr-btn" style="color:#818CF8;border-color:rgba(129,140,248,0.3);" onclick="window.openSpecSheet('${r.id}')">
+              <button type="button" class="msr-btn" style="color:#6366F1;border-color:rgba(99,102,241,0.32);" data-msr-action="sheet" data-id="${r.id}">
                 🔍 Spec Sheet
               </button>
             </div>
@@ -383,6 +526,27 @@ document.addEventListener('DOMContentLoaded', async () => {
         </div>
       `;
     }).join('');
+
+    if (paginationEl && typeof Utils.renderPagination === 'function') {
+      Utils.renderPagination(paginationEl, {
+        currentPage: msrCurrentPage,
+        totalPages,
+        totalItems,
+        pageSize: msrPageSize,
+        itemLabel: 'profiles',
+        pageSizeOptions: [5, 10, 15, 25, 50],
+        onPageChange: (nextPage) => {
+          msrCurrentPage = nextPage;
+          renderCards();
+        },
+        onPageSizeChange: (nextSize) => {
+          msrPageSize = nextSize;
+          msrCurrentPage = 1;
+          renderCards();
+        },
+        scrollTarget: '#content',
+      });
+    }
   }
 
   // ── Open Spec Sheet Modal (Linked to Customer Mobile) ───────────────────
@@ -390,9 +554,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const record = allRecords.find(r => String(r.id) === String(recordId));
     if (!record) return;
 
-    const isBlouse = record.garmentType === 'BLOUSE';
-    const badgeCls = isBlouse ? 'tag-blouse' : 'tag-chudi';
-    const badgeTxt = isBlouse ? '👗 Blouse Tailoring Specification' : '👘 Chudi Tailoring Specification';
+    const cfg = getMsrPanelConfig(record.garmentType);
+    const badgeCls = cfg.tagCls;
+    const badgeTxt = cfg.sheetTag;
     const entries  = Object.entries(Utils.normalizeMeasurementMap(record.garmentType, record.measurements || {}));
     const cleanNote = (record.notes && !record.notes.includes('Order #') && !record.notes.includes('Auto-synced')) ? record.notes : null;
 
@@ -402,7 +566,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     sheetModalBody.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:16px;">
         <!-- Header Info -->
-        <div style="display:flex;align-items:center;justify-content:space-between;background:rgba(255,255,255,0.03);padding:14px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;background:rgba(255,255,255,0.03);padding:14px 18px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);">
           <div>
             <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;">Customer Profile</div>
             <div style="font-size:18px;font-weight:700;color:var(--text-primary);margin-top:2px;">
@@ -431,7 +595,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           </div>
         </div>
 
-        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-muted);padding:8px 4px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;font-size:12px;color:var(--text-muted);padding:8px 4px;">
           <div>Customer Profile Key: <strong style="color:var(--text-primary);">${record.customerMobile}</strong></div>
           <div>Last Sizing Update: <strong style="color:var(--text-primary);">${Utils.formatDate(record.updatedAt || record.createdAt)}</strong></div>
         </div>
@@ -460,27 +624,70 @@ document.addEventListener('DOMContentLoaded', async () => {
       `==========================================`
     ];
 
-    navigator.clipboard.writeText(lines.join('\n')).then(() => {
+    Utils.copyToClipboard(lines.join('\n')).then(() => {
       Toast.success('Customer measurements copied to clipboard! 📋');
     }).catch(() => {
       Toast.info('Unable to copy automatically');
     });
   };
 
-  // ── Tabs ──────────────────────────────────────────────────────────────
-  document.querySelectorAll('.msr-tab').forEach(tab => {
-    tab.addEventListener('click', () => {
-      document.querySelectorAll('.msr-tab').forEach(t => t.classList.remove('active'));
-      tab.classList.add('active');
-      currentFilter = tab.getAttribute('data-filter');
-      renderCards();
+  // ── Filter Tabs, Stat Cards, Search, Sort & Card Actions ──────────────
+  function applyFilterSelection(filterKey) {
+    currentFilter = filterKey || 'ALL';
+    msrCurrentPage = 1;
+    document.querySelectorAll('.msr-tab').forEach(t => {
+      t.classList.toggle('active', t.getAttribute('data-filter') === currentFilter);
     });
+    renderCards();
+  }
+
+  document.querySelectorAll('.msr-tab').forEach(tab => {
+    tab.addEventListener('click', () => applyFilterSelection(tab.getAttribute('data-filter')));
+  });
+
+  document.querySelectorAll('.msr-stat-card[data-filter]').forEach(card => {
+    card.addEventListener('click', () => {
+      if (typeof Utils !== 'undefined' && Utils.hasTextSelection()) return;
+      applyFilterSelection(card.getAttribute('data-filter'));
+    });
+  });
+
+  sortSelect?.addEventListener('change', (e) => {
+    currentSort = e.target.value || 'UPDATED_DESC';
+    msrCurrentPage = 1;
+    renderCards();
+  });
+
+  gridEl?.addEventListener('click', (e) => {
+    const moreBtn = e.target.closest('.msr-mcard-more-btn');
+    if (moreBtn) {
+      e.stopPropagation();
+      const menu = moreBtn.nextElementSibling;
+      closeAllMsrMobileMenus(menu);
+      menu?.classList.toggle('hidden');
+      return;
+    }
+
+    const actionEl = e.target.closest('[data-msr-action]');
+    if (actionEl) {
+      e.stopPropagation();
+      closeAllMsrMobileMenus();
+      const id = actionEl.getAttribute('data-id');
+      const action = actionEl.getAttribute('data-msr-action');
+      if (action === 'sheet' && id) window.openSpecSheet(id);
+      else if (action === 'edit' && id) window.editCustomerMeasurement(id);
+      else if (action === 'copy' && id) window.copySpecs(id);
+      return;
+    }
   });
 
   // ── Search input ──────────────────────────────────────────────────────
   searchInput?.addEventListener('input', () => {
     clearTimeout(searchTimer);
-    searchTimer = setTimeout(renderCards, 250);
+    searchTimer = setTimeout(() => {
+      msrCurrentPage = 1;
+      renderCards();
+    }, 250);
   });
 
   // ── Refresh ───────────────────────────────────────────────────────────
@@ -534,8 +741,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   });
 
-  // Auto-refresh on focus
-  window.addEventListener('focus', loadRecords);
+  // Auto-refresh on focus (silent, non-destructive)
+  window.addEventListener('focus', () => {
+    if (!document.hidden) loadRecords(true);
+  });
 
   await loadRecords();
 });

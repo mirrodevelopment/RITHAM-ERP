@@ -10,6 +10,8 @@ import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
 
 @Getter
 @Setter
@@ -23,7 +25,6 @@ public class CreateOrderRequest {
     @NotNull(message = "Delivery date is required")
     private LocalDateTime deliveryDate;
 
-    @NotNull(message = "Total amount is required")
     @DecimalMin(value = "0.0", message = "Total amount must be non-negative")
     private BigDecimal totalAmount;
 
@@ -37,9 +38,17 @@ public class CreateOrderRequest {
 
     private String garmentType;
 
+    private List<String> garmentTypes;
+
     private String lining;
+
+    private String workType;
 
     private Long branchId;
 
-    private java.util.Map<String, String> measurements;
+    private Map<String, String> measurements;
+
+    private Map<String, Map<String, String>> garmentMeasurements;
+
+    private List<GarmentItemRequest> garmentItems;
 }

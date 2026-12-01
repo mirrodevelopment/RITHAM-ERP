@@ -9,6 +9,7 @@ import com.ritham.erp.module.backup.dto.BackupTriggerRequest;
 import com.ritham.erp.module.backup.dto.BackupTriggerResponse;
 import com.ritham.erp.module.backup.dto.BackupUploadResponse;
 import com.ritham.erp.module.backup.dto.InspectBackupResponse;
+import com.ritham.erp.module.backup.dto.NativeFolderPickerResponse;
 import com.ritham.erp.module.backup.dto.RestoreBackupRequest;
 import com.ritham.erp.module.backup.dto.RestoreBackupResponse;
 import com.ritham.erp.module.backup.service.BackupService;
@@ -573,12 +574,57 @@ class BackupServiceSecurityTest {
         }
     }
 
+    @Test
+    @DisplayName("Native folder picker returns supported=false for remote clients and parses stub SELECTED_PATH/CANCELLED/UNSUPPORTED outputs")
+    void nativeFolderPickerHandlesLocalStubsAndRemoteFallback() throws IOException {
+        Path pickedDir = tempDir.resolve("PickedFromExplorer");
+        Files.createDirectories(pickedDir);
+
+        // 1. Remote non-loopback client -> graceful fallback without spawning PowerShell
+        NativeFolderPickerResponse remote = backupService.pickNativeSystemFolder(pickedDir.toString(), false);
+        assertFalse(remote.isSupported());
+        assertFalse(remote.isPicked());
+
+        // 2. Local stub returning SELECTED_PATH
+        Path selectStub = tempDir.resolve("stub-select.ps1");
+        Files.writeString(selectStub,
+                "param([string]$InitialPath)\nWrite-Output \"SELECTED_PATH|" + pickedDir + "\"\n",
+                StandardCharsets.UTF_8);
+        ReflectionTestUtils.setField(backupService, "folderPickerScriptPath", selectStub.toString());
+
+        NativeFolderPickerResponse picked = backupService.pickNativeSystemFolder(pickedDir.toString(), true);
+        assertTrue(picked.isSupported());
+        assertTrue(picked.isPicked());
+        assertFalse(picked.isCancelled());
+        assertEquals(pickedDir.toAbsolutePath().normalize().toString(), picked.getSelectedPath());
+
+        // 3. Local stub returning CANCELLED
+        Path cancelStub = tempDir.resolve("stub-cancel.ps1");
+        Files.writeString(cancelStub, "param([string]$InitialPath)\nWrite-Output 'CANCELLED'\n", StandardCharsets.UTF_8);
+        ReflectionTestUtils.setField(backupService, "folderPickerScriptPath", cancelStub.toString());
+
+        NativeFolderPickerResponse cancelled = backupService.pickNativeSystemFolder(null, true);
+        assertTrue(cancelled.isSupported());
+        assertFalse(cancelled.isPicked());
+        assertTrue(cancelled.isCancelled());
+
+        // 4. Local stub returning UNSUPPORTED
+        Path unsupStub = tempDir.resolve("stub-unsupported.ps1");
+        Files.writeString(unsupStub, "param([string]$InitialPath)\nWrite-Output 'UNSUPPORTED|No desktop'\n", StandardCharsets.UTF_8);
+        ReflectionTestUtils.setField(backupService, "folderPickerScriptPath", unsupStub.toString());
+
+        NativeFolderPickerResponse unsupported = backupService.pickNativeSystemFolder(null, true);
+        assertFalse(unsupported.isSupported());
+        assertFalse(unsupported.isPicked());
+    }
+
     private void configureIsolatedService(BackupService service, Path rootDir, Path configFile) {
         ReflectionTestUtils.setField(service, "backupRoot", rootDir.toString());
         ReflectionTestUtils.setField(service, "backupConfigFile", configFile.toString());
         ReflectionTestUtils.setField(service, "backupScriptPath", tempDir.resolve("nonexistent-backup.ps1").toString());
         ReflectionTestUtils.setField(service, "restoreScriptPath", tempDir.resolve("nonexistent-restore.ps1").toString());
         ReflectionTestUtils.setField(service, "scheduleScriptPath", tempDir.resolve("nonexistent-schedule.ps1").toString());
+        ReflectionTestUtils.setField(service, "folderPickerScriptPath", tempDir.resolve("nonexistent-picker.ps1").toString());
         ReflectionTestUtils.setField(service, "pgBinDir", tempDir.resolve("no-pg-bin").toString());
     }
 

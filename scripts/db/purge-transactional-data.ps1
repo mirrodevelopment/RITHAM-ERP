@@ -11,7 +11,7 @@
 param(
     [ValidateSet("Both", "H2", "Postgres")]
     [string]$Target = "Both",
-    [string]$H2DbPath = (Join-Path (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path "data\ritham_erp"),
+    [string]$H2DbPath = "",
     [string]$PgHost = "localhost",
     [int]$PgPort = 5432,
     [string]$PgDb = "ritham_erp",
@@ -23,6 +23,11 @@ param(
 
 $ErrorActionPreference = "Stop"
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new()
+
+if (-not $H2DbPath -or $H2DbPath.Trim() -eq "") {
+    $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+    $H2DbPath = Join-Path $repoRoot "data\ritham_erp"
+}
 
 if (-not $Force) {
     Write-Host "WARNING: This will permanently delete all customers, measurements, orders, payments, production tracking, and migration staging records in target: $Target" -ForegroundColor Yellow

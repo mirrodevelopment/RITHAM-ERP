@@ -17,10 +17,18 @@ let activeTab = 'ready';   // 'ready' | 'delivered'
 let allOrders = [];
 let filteredOrders = [];
 let searchQuery = '';
+let payFilterMode = 'ALL';
+let dlvCurrentPage = 1;
+let dlvPageSize = 10;
 let _searchTimer = null;
+let _isRefreshingDlv = false;
+let _dlvHasLoaded = false;
+let _dlvStatsLoaded = false;
 
 /* ── DOM refs ───────────────────────────────────────────────────────────── */
 const tableBody = document.getElementById('dlvTableBody');
+const mobileCardsEl = document.getElementById('dlvMobileCards');
+const paginationEl = document.getElementById('dlvPagination');
 const tableHead = document.getElementById('tableHead');
 const tableTitle = document.getElementById('tableTitle');
 const tableSubtitle = document.getElementById('tableSubtitle');
@@ -54,10 +62,10 @@ const STAGE_CLS = {
   DELIVERED: 'badge-dlv-green',
 };
 
-const PAY_LABELS = { PAID: 'Paid', ADVANCE: 'Partial', PARTIAL: 'Partial', PENDING: 'Unpaid', REFUNDED: 'Refunded' };
-const PAY_CLS = { PAID: 'badge-dlv-green', ADVANCE: 'badge-dlv-amber', PARTIAL: 'badge-dlv-amber', PENDING: 'badge-dlv-red', REFUNDED: 'badge-dlv-indigo' };
+const PAY_LABELS = { PAID: 'Paid', ADVANCE: 'Partial', PARTIAL: 'Partial', PENDING: 'Unpaid', REFUNDED: 'Refunded', PARTIALLY_REFUNDED: 'Partial Refund' };
+const PAY_CLS = { PAID: 'badge-dlv-green', ADVANCE: 'badge-dlv-amber', PARTIAL: 'badge-dlv-amber', PENDING: 'badge-dlv-red', REFUNDED: 'badge-dlv-indigo', PARTIALLY_REFUNDED: 'badge-dlv-amber' };
 
-const MODE_LABELS = { CASH: '💵 Cash', UPI: '📱 UPI', CARD: '💳 Card', BANK_TRANSFER: '🏦 Transfer' };
+const MODE_LABELS = { CASH: '💵 Cash', UPI: '📱 UPI', CARD: '💳 Card', BANK_TRANSFER: '🏦 Transfer', SPLIT: '🔀 Split' };
 
 function stageLabel(s) { return (typeof StageRegistry !== 'undefined' ? StageRegistry.getStageTitle(s) : null) || STAGE_LABELS[s] || (s || '—').replace(/_/g, ' '); }
 function stageCls(s) { return STAGE_CLS[s] || 'badge-dlv-amber'; }
@@ -66,43 +74,42 @@ function payCls(s) { return PAY_CLS[s] || 'badge-dlv-amber'; }
 function modeLabel(m) { return MODE_LABELS[m] || m || '💵 Cash'; }
 
 /* ── Load Stats ─────────────────────────────────────────────────────────── */
-async function loadStats() {
+async function loadStats(silent = false) {
   try {
     const [rReady, rDeliv] = await Promise.allSettled([
-      Api.get(`${API.ORDERS}?status=READY_TO_DELIVERY&size=500`),
-      Api.get(`${API.ORDERS}?status=DELIVERED&size=500`),
+      Api.get(`${API.ORDERS}?status=READY_TO_DELIVERY&size=1`),
+      Api.get(`${API.ORDERS}?status=DELIVERED&size=1`),
     ]);
 
-    // Ready to deliver count (strictly non-delivered, non-cancelled)
-    const readyOrders = rReady.status === 'fulfilled' ? (rReady.value?.content ?? []) : [];
-    const seenReady = new Set();
-    const readyCount = readyOrders.filter(o => {
-      if (!o || seenReady.has(o.id)) return false;
-      if (o.status === 'DELIVERED' || o.status === 'DELIVERY' || o.status === 'CANCELLED') return false;
-      seenReady.add(o.id);
-      return true;
-    }).length;
+    if (rReady.status === 'fulfilled') {
+      const readyCount = Number(rReady.value?.totalElements ?? (rReady.value?.content?.length || 0));
+      document.getElementById('statReady').textContent = readyCount;
+      document.getElementById('tabReadyBadge').textContent = readyCount;
+    } else if (!silent || !_dlvStatsLoaded) {
+      document.getElementById('statReady').textContent = 0;
+      document.getElementById('tabReadyBadge').textContent = 0;
+    }
 
-    // Delivered count
-    const delivOrders = rDeliv.status === 'fulfilled' ? (rDeliv.value?.content ?? []) : [];
-    const seenDeliv = new Set();
-    const delivCount = delivOrders.filter(o => {
-      if (!o || seenDeliv.has(o.id)) return false;
-      if (o.status !== 'DELIVERED' && o.status !== 'DELIVERY') return false;
-      seenDeliv.add(o.id);
-      return true;
-    }).length;
+    if (rDeliv.status === 'fulfilled') {
+      const delivCount = Number(rDeliv.value?.totalElements ?? (rDeliv.value?.content?.length || 0));
+      document.getElementById('statDelivered').textContent = delivCount;
+      document.getElementById('tabDeliveredBadge').textContent = delivCount;
+    } else if (!silent || !_dlvStatsLoaded) {
+      document.getElementById('statDelivered').textContent = 0;
+      document.getElementById('tabDeliveredBadge').textContent = 0;
+    }
 
-    document.getElementById('statReady').textContent = readyCount;
-    document.getElementById('tabReadyBadge').textContent = readyCount;
-    document.getElementById('statDelivered').textContent = delivCount;
-    document.getElementById('tabDeliveredBadge').textContent = delivCount;
-  } catch (_) { /* silent — UI already shows — */ }
+    if (rReady.status === 'fulfilled' || rDeliv.status === 'fulfilled') {
+      _dlvStatsLoaded = true;
+    }
+  } catch (_) { /* silent — keep prior values */ }
 }
 
 /* ── Load Orders ────────────────────────────────────────────────────────── */
-async function loadOrders() {
-  renderLoading();
+async function loadOrders(silent = false) {
+  if (!silent || !_dlvHasLoaded) {
+    renderLoading();
+  }
   try {
     if (activeTab === 'ready') {
       const r = await Api.get(`${API.ORDERS}?status=READY_TO_DELIVERY&size=500&sort=deliveryDate,asc`);
@@ -132,33 +139,81 @@ async function loadOrders() {
           return timeB - timeA;
         });
     }
+    _dlvHasLoaded = true;
     applySearch();
     updateLabels();
   } catch (err) {
-    renderError('Could not load orders. Please refresh.');
+    if (!silent || !_dlvHasLoaded) {
+      renderError('Could not load orders. Please refresh.');
+    }
   }
 }
 
-/* ── Search ─────────────────────────────────────────────────────────────── */
+/* ── Search & Payment Filter ────────────────────────────────────────────── */
+function matchesPaymentFilter(o) {
+  if (!payFilterMode || payFilterMode === 'ALL') return true;
+  const st = String(o.paymentStatus || '').toUpperCase();
+  if (payFilterMode === 'PAID') return st === 'PAID';
+  if (payFilterMode === 'PARTIAL') return st === 'PARTIAL' || st === 'ADVANCE';
+  if (payFilterMode === 'UNPAID') return st === 'PENDING' || st === 'UNPAID';
+  return true;
+}
+
 function applySearch() {
   const q = searchQuery.toLowerCase();
-  filteredOrders = q
-    ? allOrders.filter(o =>
-      (o.orderNumber || '').toLowerCase().includes(q) ||
+  filteredOrders = allOrders.filter(o => {
+    if (!matchesPaymentFilter(o)) return false;
+    if (!q) return true;
+    return (o.orderNumber || '').toLowerCase().includes(q) ||
       (o.customerName || '').toLowerCase().includes(q) ||
-      (o.customerMobile || '').includes(q)
-    )
-    : [...allOrders];
+      (o.customerMobile || '').includes(q);
+  });
   renderTable(filteredOrders);
 }
 
-searchInput.addEventListener('input', () => {
+let _dlvSearchInteracted = false;
+
+['focus', 'pointerdown', 'keydown', 'paste'].forEach(evt => {
+  searchInput?.addEventListener(evt, () => { _dlvSearchInteracted = true; });
+});
+
+function clearBrowserSearchAutofill() {
+  if (!searchInput) return;
+  let isWebkitAutofill = false;
+  try { isWebkitAutofill = searchInput.matches(':-webkit-autofill'); } catch (_) { }
+  if ((!_dlvSearchInteracted && searchInput.value) || isWebkitAutofill) {
+    searchInput.value = '';
+    searchQuery = '';
+  }
+}
+
+searchInput?.addEventListener('input', () => {
+  let isWebkitAutofill = false;
+  try { isWebkitAutofill = searchInput.matches(':-webkit-autofill'); } catch (_) { }
+  if ((!_dlvSearchInteracted && searchInput.value) || isWebkitAutofill) {
+    searchInput.value = '';
+    if (searchQuery) {
+      searchQuery = '';
+      dlvCurrentPage = 1;
+      applySearch();
+      updateLabels();
+    }
+    return;
+  }
   clearTimeout(_searchTimer);
   _searchTimer = setTimeout(() => {
     searchQuery = searchInput.value.trim();
+    dlvCurrentPage = 1;
     applySearch();
     updateLabels();
   }, 300);
+});
+
+document.getElementById('dlvPayFilter')?.addEventListener('change', e => {
+  payFilterMode = e.target.value || 'ALL';
+  dlvCurrentPage = 1;
+  applySearch();
+  updateLabels();
 });
 
 /* ── Labels ─────────────────────────────────────────────────────────────── */
@@ -186,19 +241,20 @@ function updateLabels() {
 
 /* ── Render helpers ─────────────────────────────────────────────────────── */
 function renderLoading() {
-  tableBody.innerHTML = `
-    <tr>
-      <td colspan="8" style="padding:48px;text-align:center;">
-        <div style="display:inline-flex;align-items:center;gap:8px;color:var(--text-muted);font-size:13px;">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-               style="animation:dlvSpin 0.7s linear infinite;">
-            <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
-          </svg>
-          Loading orders…
-        </div>
-      </td>
-    </tr>
+  const loaderHtml = `
+    <div style="display:inline-flex;align-items:center;gap:8px;color:var(--text-muted);font-size:13px;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           style="animation:dlvSpin 0.7s linear infinite;">
+        <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/>
+      </svg>
+      Loading orders…
+    </div>
   `;
+  tableBody.innerHTML = `<tr><td colspan="8" style="padding:48px;text-align:center;">${loaderHtml}</td></tr>`;
+  if (mobileCardsEl) {
+    mobileCardsEl.innerHTML = `<div class="dlv-mobile-state-card">${loaderHtml}</div>`;
+  }
+  if (paginationEl) paginationEl.innerHTML = '';
 }
 
 function isOperationsManager() {
@@ -207,16 +263,186 @@ function isOperationsManager() {
 }
 
 function renderError(msg) {
-  tableBody.innerHTML = `
-    <tr><td colspan="8">
-      <div class="dlv-empty">
-        <svg class="dlv-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
-        </svg>
-        <h3>Failed to load</h3>
-        <p>${msg}</p>
+  const errHtml = `
+    <div class="dlv-empty">
+      <svg class="dlv-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+      </svg>
+      <h3>Failed to load</h3>
+      <p>${msg}</p>
+    </div>
+  `;
+  tableBody.innerHTML = `<tr><td colspan="8">${errHtml}</td></tr>`;
+  if (mobileCardsEl) {
+    mobileCardsEl.innerHTML = `<div class="dlv-mobile-state-card">${errHtml}</div>`;
+  }
+  if (paginationEl) paginationEl.innerHTML = '';
+}
+
+function modeChipText(m) {
+  const map = { CASH: 'Cash', UPI: 'UPI', CARD: 'Card', BANK_TRANSFER: 'Transfer' };
+  return map[m] || 'Cash';
+}
+
+function buildDeliveryViewData(o, today, isOps) {
+  const orderNum = o.orderNumber || `#${o.id}`;
+  const custName = o.customerName || '—';
+  const custMobile = o.customerMobile || '—';
+  const telDigits = custMobile !== '—' ? custMobile.replace(/[^\d+]/g, '') : '';
+  const totalAmt = Number(o.totalAmount || 0);
+  const paidAmt = Number(o.paidAmount || 0);
+  const balAmt = Math.max(0, totalAmt - paidAmt);
+
+  let dateStr = '—', dateCls = '';
+  if (activeTab === 'ready') {
+    const delivDate = o.deliveryDate ? new Date(o.deliveryDate) : null;
+    if (delivDate) {
+      const diff = Math.floor((delivDate - today) / 86400000);
+      dateStr = delivDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+      if (diff < 0) {
+        dateCls = 'dlv-date-overdue';
+        dateStr += ` (${Math.abs(diff)}d late)`;
+      } else if (diff === 0) {
+        dateCls = 'dlv-date-today';
+        dateStr += ' (Today)';
+      } else if (diff <= 2) {
+        dateCls = 'dlv-date-soon';
+      }
+    }
+  } else {
+    const delivDate = o.updatedAt ? new Date(o.updatedAt) : (o.deliveryDate ? new Date(o.deliveryDate) : null);
+    if (delivDate) {
+      const isToday = delivDate.toDateString() === today.toDateString();
+      const timePart = delivDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      dateStr = isToday
+        ? `Today, ${timePart}`
+        : delivDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+  }
+
+  return {
+    id: o.id,
+    order: o,
+    orderNum,
+    safeOrderNum: orderNum.replace(/'/g, "\\'"),
+    custName,
+    custMobile,
+    telDigits,
+    totalAmt,
+    balAmt,
+    dateStr,
+    dateCls,
+    isOps,
+  };
+}
+
+function renderMobileDeliveryCard(v) {
+  const o = v.order;
+  const escapedNum = Utils.escapeHtml(v.orderNum);
+  const stageBadgeHtml = activeTab === 'ready'
+    ? `<span class="dlv-badge ${stageCls(o.status)}">${Utils.escapeHtml(stageLabel(o.status))}</span>`
+    : `<span class="dlv-stamp"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg> Delivered</span>`;
+
+  const garmentHtml = Utils.parseGarmentTypes(o).length > 0
+    ? Utils.renderGarmentBadgesHtml(o, { fontSize: '11px', padding: '3px 9px' })
+    : '';
+
+  const modeSvg = `<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>`;
+
+  return `
+    <article class="dlv-mobile-card" data-id="${v.id}">
+      <div class="dlv-mcard-top">
+        <span class="dlv-mcard-id-pill">${escapedNum}</span>
+        <div class="dlv-mcard-more-wrap">
+          <button type="button" class="dlv-mcard-more-btn" aria-label="Delivery options for ${escapedNum}">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <circle cx="12" cy="5" r="1.8"></circle>
+              <circle cx="12" cy="12" r="1.8"></circle>
+              <circle cx="12" cy="19" r="1.8"></circle>
+            </svg>
+          </button>
+          <div class="dlv-mcard-menu hidden" role="menu">
+            <button type="button" class="dlv-mcard-menu-item" role="menuitem" data-dlv-action="view" data-id="${v.id}">
+              View Order Details
+            </button>
+            ${v.telDigits ? `
+              <a class="dlv-mcard-menu-item" role="menuitem" href="tel:${Utils.escapeHtml(v.telDigits)}">
+                Call Customer
+              </a>
+            ` : ''}
+            ${activeTab === 'ready' && !v.isOps ? `
+              <button type="button" class="dlv-mcard-menu-item" role="menuitem" data-dlv-action="deliver" data-id="${v.id}" data-num="${escapedNum}">
+                Mark Delivered
+              </button>
+            ` : ''}
+          </div>
+        </div>
       </div>
-    </td></tr>
+
+      <div class="dlv-mcard-cust-row">
+        <div class="dlv-mcard-cust">
+          <div class="dlv-mcard-name-row">
+            <span class="dlv-mcard-person-icon" aria-hidden="true">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+            </span>
+            <span class="dlv-mcard-cust-name">${Utils.escapeHtml(v.custName)}</span>
+          </div>
+          <div class="dlv-mcard-mobile">${Utils.escapeHtml(v.custMobile)}</div>
+        </div>
+        <div class="dlv-mcard-stage-wrap">${stageBadgeHtml}</div>
+      </div>
+
+      <div class="dlv-mcard-mid-row">
+        <span class="dlv-mcard-date">
+          <span class="dlv-mcard-date-icon" aria-hidden="true">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+          </span>
+          <span class="${v.dateCls}">${Utils.escapeHtml(v.dateStr)}</span>
+        </span>
+        ${!v.isOps ? `
+          <div class="dlv-mcard-price">
+            <span class="dlv-mcard-amount">₹${v.totalAmt.toLocaleString('en-IN')}</span>
+            ${activeTab === 'ready' && v.balAmt > 0 ? `<span class="dlv-mcard-bal">Bal: ₹${v.balAmt.toLocaleString('en-IN')}</span>` : ''}
+          </div>
+          <div class="dlv-mcard-pay-group">
+            <span class="dlv-badge ${payCls(o.paymentStatus)}">${Utils.escapeHtml(payLabel(o.paymentStatus))}</span>
+            <span class="dlv-mcard-mode-chip">${modeSvg}<span>${Utils.escapeHtml(modeChipText(o.paymentMode))}</span></span>
+          </div>
+        ` : ''}
+      </div>
+
+      <div class="dlv-mcard-footer">
+        <div class="dlv-mcard-garments">
+          ${garmentHtml}
+          ${Utils.getPartialDeliveryBadgeHtml(o)}
+          ${activeTab === 'delivered' && o.receiverName ? `<span class="dlv-mcard-receiver">Received: <strong>${Utils.escapeHtml(o.receiverName)}</strong></span>` : ''}
+        </div>
+        <div class="dlv-mcard-actions">
+          <button type="button" class="dlv-mcard-view-btn" data-dlv-action="view" data-id="${v.id}">
+            View
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+          ${activeTab === 'ready' && !v.isOps ? `
+            <button type="button" class="dlv-deliver-btn dlv-mcard-deliver-btn" data-dlv-action="deliver" data-id="${v.id}" data-num="${escapedNum}">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12l5 5L20 7"/>
+              </svg>
+              Mark Delivered
+            </button>
+          ` : ''}
+        </div>
+      </div>
+    </article>
   `;
 }
 
@@ -247,7 +473,7 @@ function setTableHead() {
   }
 }
 
-/* ── Render Table ───────────────────────────────────────────────────────── */
+/* ── Render Table & Mobile Cards ────────────────────────────────────────── */
 function renderTable(orders) {
   setTableHead();
   const isOps = isOperationsManager();
@@ -263,65 +489,56 @@ function renderTable(orders) {
          <circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>`
       : `<path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>`;
 
-    tableBody.innerHTML = `
-      <tr><td colspan="${colSpan}">
-        <div class="dlv-empty">
-          <svg class="dlv-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-            ${emptyIcon}
-          </svg>
-          <h3>${searchQuery ? `No results for "${Utils.escapeHtml(searchQuery)}"` : (activeTab === 'ready' ? 'No orders ready' : 'No delivered orders')}</h3>
-          <p>${searchQuery ? 'Try a different search term.' : emptyMsg}</p>
-        </div>
-      </td></tr>
+    const emptyHtml = `
+      <div class="dlv-empty">
+        <svg class="dlv-empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          ${emptyIcon}
+        </svg>
+        <h3>${searchQuery ? `No results for "${Utils.escapeHtml(searchQuery)}"` : (activeTab === 'ready' ? 'No orders ready' : 'No delivered orders')}</h3>
+        <p>${searchQuery ? 'Try a different search term.' : emptyMsg}</p>
+      </div>
     `;
+    tableBody.innerHTML = `<tr><td colspan="${colSpan}">${emptyHtml}</td></tr>`;
+    if (mobileCardsEl) {
+      mobileCardsEl.innerHTML = `<div class="dlv-mobile-state-card">${emptyHtml}</div>`;
+    }
+    if (paginationEl) paginationEl.innerHTML = '';
     return;
   }
+
+  const totalItems = orders.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / dlvPageSize));
+  if (dlvCurrentPage > totalPages) dlvCurrentPage = totalPages;
+  if (dlvCurrentPage < 1) dlvCurrentPage = 1;
+  const startIdx = (dlvCurrentPage - 1) * dlvPageSize;
+  const pageOrders = orders.slice(startIdx, startIdx + dlvPageSize);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  tableBody.innerHTML = orders.map((o, i) => {
-    const orderNum = o.orderNumber || `#${o.id}`;
-    const custName = o.customerName || '—';
-    const custMobile = o.customerMobile || '—';
-    const totalAmt = Number(o.totalAmount || 0);
-    const paidAmt = Number(o.paidAmount || 0);
-    const balAmt = Math.max(0, totalAmt - paidAmt);
-    const safeOrderNum = orderNum.replace(/'/g, "\\'");
+  const views = pageOrders.map(o => buildDeliveryViewData(o, today, isOps));
+
+  tableBody.innerHTML = views.map((v, i) => {
+    const o = v.order;
+    const rowNum = startIdx + i + 1;
 
     if (activeTab === 'ready') {
-      const delivDate = o.deliveryDate ? new Date(o.deliveryDate) : null;
-      let dateStr = '—', dateCls = '';
-      if (delivDate) {
-        const diff = Math.floor((delivDate - today) / 86400000);
-        dateStr = delivDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-        if (diff < 0) {
-          dateCls = 'dlv-date-overdue';
-          dateStr += ` (${Math.abs(diff)}d late)`;
-        } else if (diff === 0) {
-          dateCls = 'dlv-date-today';
-          dateStr += ' (Today)';
-        } else if (diff <= 2) {
-          dateCls = 'dlv-date-soon';
-        }
-      }
-
       return `
         <tr>
-          <td style="font-size:12px;color:var(--text-muted);">${i + 1}</td>
+          <td style="font-size:12px;color:var(--text-muted);">${rowNum}</td>
           <td>
-            <span class="dlv-order-num">${Utils.escapeHtml(orderNum)}</span>
-            ${o.garmentType ? `<div style="margin-top:3px;"><span class="badge" style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:${o.garmentType === 'BLOUSE' ? 'rgba(236,72,153,0.15)' : 'rgba(59,130,246,0.15)'};color:${o.garmentType === 'BLOUSE' ? '#F472B6' : '#60A5FA'};border:1px solid ${o.garmentType === 'BLOUSE' ? 'rgba(236,72,153,0.3)' : 'rgba(59,130,246,0.3)'};">${o.garmentType === 'BLOUSE' ? '👗 Blouse' : '👘 Chudi'}</span></div>` : ''}
+            <span class="dlv-order-num">${Utils.escapeHtml(v.orderNum)}</span>
+            ${(o.garmentType || Utils.getPartialDeliveryBadgeHtml(o)) ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;">${Utils.renderGarmentBadgesHtml(o, { fontSize: '10px', padding: '2px 6px' })}${Utils.getPartialDeliveryBadgeHtml(o)}</div>` : ''}
           </td>
           <td>
-            <div class="dlv-cust-name">${Utils.escapeHtml(custName)}</div>
-            <div class="dlv-cust-mobile">${Utils.escapeHtml(custMobile)}</div>
+            <div class="dlv-cust-name">${Utils.escapeHtml(v.custName)}</div>
+            <div class="dlv-cust-mobile">${Utils.escapeHtml(v.custMobile)}</div>
           </td>
-          <td><span class="${dateCls}">${dateStr}</span></td>
+          <td><span class="${v.dateCls}">${v.dateStr}</span></td>
           ${!isOps ? `
             <td>
-              <div class="dlv-amount">₹${totalAmt.toLocaleString('en-IN')}</div>
-              ${balAmt > 0 ? `<div class="dlv-balance">Bal: ₹${balAmt.toLocaleString('en-IN')}</div>` : ''}
+              <div class="dlv-amount">₹${v.totalAmt.toLocaleString('en-IN')}</div>
+              ${v.balAmt > 0 ? `<div class="dlv-balance">Bal: ₹${v.balAmt.toLocaleString('en-IN')}</div>` : ''}
             </td>
           ` : ''}
           <td><span class="dlv-badge ${stageCls(o.status)}">${stageLabel(o.status)}</span></td>
@@ -335,7 +552,7 @@ function renderTable(orders) {
             <div style="display:flex;gap:6px;justify-content:flex-end;align-items:center;">
               <button class="btn btn-ghost btn-sm" onclick="viewDeliveryOrder(${o.id})">View</button>
               <button class="dlv-deliver-btn" id="dlv-btn-${o.id}"
-                      onclick="markAsDelivered(${o.id}, '${safeOrderNum}')">
+                      onclick="markAsDelivered(${o.id}, '${v.safeOrderNum}')">
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12l5 5L20 7"/>
                 </svg>
@@ -346,26 +563,16 @@ function renderTable(orders) {
         </tr>
       `;
     } else {
-      const delivDate = o.updatedAt ? new Date(o.updatedAt) : (o.deliveryDate ? new Date(o.deliveryDate) : null);
-      let delivStr = '—';
-      if (delivDate) {
-        const isToday = delivDate.toDateString() === today.toDateString();
-        const timePart = delivDate.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
-        delivStr = isToday
-          ? `Today, ${timePart}`
-          : delivDate.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-      }
-
       return `
         <tr>
-          <td style="font-size:12px;color:var(--text-muted);">${i + 1}</td>
+          <td style="font-size:12px;color:var(--text-muted);">${rowNum}</td>
           <td>
-            <span class="dlv-order-num">${Utils.escapeHtml(orderNum)}</span>
-            ${o.garmentType ? `<div style="margin-top:3px;"><span class="badge" style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:${o.garmentType === 'BLOUSE' ? 'rgba(236,72,153,0.15)' : 'rgba(59,130,246,0.15)'};color:${o.garmentType === 'BLOUSE' ? '#F472B6' : '#60A5FA'};border:1px solid ${o.garmentType === 'BLOUSE' ? 'rgba(236,72,153,0.3)' : 'rgba(59,130,246,0.3)'};">${o.garmentType === 'BLOUSE' ? '👗 Blouse' : '👘 Chudi'}</span></div>` : ''}
+            <span class="dlv-order-num">${Utils.escapeHtml(v.orderNum)}</span>
+            ${(o.garmentType || Utils.getPartialDeliveryBadgeHtml(o)) ? `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;">${Utils.renderGarmentBadgesHtml(o, { fontSize: '10px', padding: '2px 6px' })}${Utils.getPartialDeliveryBadgeHtml(o)}</div>` : ''}
           </td>
           <td>
-            <div class="dlv-cust-name">${Utils.escapeHtml(custName)}</div>
-            <div class="dlv-cust-mobile">${Utils.escapeHtml(custMobile)}</div>
+            <div class="dlv-cust-name">${Utils.escapeHtml(v.custName)}</div>
+            <div class="dlv-cust-mobile">${Utils.escapeHtml(v.custMobile)}</div>
             ${o.receiverName ? `<div style="font-size:11px;color:var(--text-secondary);margin-top:2px;">Received by: <strong style="color:var(--text-primary);">${Utils.escapeHtml(o.receiverName)}</strong></div>` : ''}
           </td>
           <td>
@@ -373,10 +580,10 @@ function renderTable(orders) {
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M5 12l5 5L20 7"/>
               </svg>
-              ${delivStr}
+              ${v.dateStr}
             </div>
           </td>
-          ${!isOps ? `<td><div class="dlv-amount">₹${totalAmt.toLocaleString('en-IN')}</div></td>` : ''}
+          ${!isOps ? `<td><div class="dlv-amount">₹${v.totalAmt.toLocaleString('en-IN')}</div></td>` : ''}
           ${!isOps ? `
             <td>
               <span class="dlv-badge ${payCls(o.paymentStatus)}">${payLabel(o.paymentStatus)}</span>
@@ -390,6 +597,31 @@ function renderTable(orders) {
       `;
     }
   }).join('');
+
+  if (mobileCardsEl) {
+    mobileCardsEl.innerHTML = views.map(renderMobileDeliveryCard).join('');
+  }
+
+  if (paginationEl && typeof Utils.renderPagination === 'function') {
+    Utils.renderPagination(paginationEl, {
+      currentPage: dlvCurrentPage,
+      totalPages,
+      totalItems,
+      pageSize: dlvPageSize,
+      itemLabel: 'orders',
+      pageSizeOptions: [5, 10, 15, 25, 50],
+      onPageChange: (nextPage) => {
+        dlvCurrentPage = nextPage;
+        renderTable(filteredOrders);
+      },
+      onPageSizeChange: (nextSize) => {
+        dlvPageSize = nextSize;
+        dlvCurrentPage = 1;
+        renderTable(filteredOrders);
+      },
+      scrollTarget: '#content',
+    });
+  }
 }
 
 /* ── Tab Switching ──────────────────────────────────────────────────────── */
@@ -403,9 +635,13 @@ document.getElementById('dlvTabs').addEventListener('click', e => {
   document.querySelectorAll('.dlv-tab').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
 
-  // Reset search
+  // Reset search, payment filter, & page
   searchQuery = '';
   searchInput.value = '';
+  payFilterMode = 'ALL';
+  const paySelect = document.getElementById('dlvPayFilter');
+  if (paySelect) paySelect.value = 'ALL';
+  dlvCurrentPage = 1;
 
   loadOrders();
 });
@@ -413,7 +649,16 @@ document.getElementById('dlvTabs').addEventListener('click', e => {
 /* ── Delivery Payment Collection Modal ──────────────────────────────────── */
 
 // State for current delivery action
-let _deliveryState = { id: null, orderNum: '', total: 0, paid: 0, customerName: '' };
+let _deliveryState = {
+  id: null,
+  orderNum: '',
+  total: 0,
+  paid: 0,
+  customerName: '',
+  order: null,
+  unitCtrl: null,
+  amountEdited: false,
+};
 
 const payModalBackdrop = document.getElementById('deliveryPayModalBackdrop');
 
@@ -421,8 +666,6 @@ function closePayModal() {
   payModalBackdrop?.classList.add('hidden');
   const amtInput = document.getElementById('dlvPayAmount');
   if (amtInput) amtInput.value = '';
-  const discInput = document.getElementById('dlvDiscount');
-  if (discInput) discInput.value = '';
   const errEl = document.getElementById('dlvPayError');
   if (errEl) errEl.style.display = 'none';
   const recInput = document.getElementById('dlvModalReceiverName');
@@ -431,60 +674,48 @@ function closePayModal() {
   if (recErr) recErr.style.display = 'none';
   const feedbackEl = document.getElementById('dlvLiveFeedback');
   if (feedbackEl) feedbackEl.style.display = 'none';
+  _deliveryState.unitCtrl = null;
+  _deliveryState.amountEdited = false;
+}
+
+function getDeliverySettlementOpts() {
+  return {
+    total: _deliveryState.total,
+    priorDiscount: Number(_deliveryState.order?.discountAmount || 0),
+    alreadyPaid: _deliveryState.paid,
+    isOps: isOperationsManager(),
+    unitSelection: _deliveryState.unitCtrl ? _deliveryState.unitCtrl.getState() : null,
+    amountInput: document.getElementById('dlvPayAmount'),
+    modeSelect: document.getElementById('dlvPayMode'),
+    balanceEl: document.getElementById('dlvPayBalance'),
+    sectionPillEl: document.getElementById('dlvPaySectionPill'),
+    unitSectionPillEl: document.getElementById('dlvUnitSectionPill'),
+    settlementPillEl: document.getElementById('dlvPaySettlementPill'),
+    chipContainer: document.getElementById('dlvQuickAmountChips'),
+    feedbackEl: document.getElementById('dlvLiveFeedback'),
+    payModeContainer: document.getElementById('dlvPaymentModeContainer'),
+    footerSummaryEl: document.getElementById('dlvPayFooterSummary'),
+    confirmBtnEl: document.getElementById('dlvPayConfirmBtn'),
+    confirmBtnLabelEl: document.getElementById('dlvPayConfirmLabel'),
+  };
 }
 
 function updateDeliveryCalculation() {
-  const total = _deliveryState.total;
-  const alreadyPaid = _deliveryState.paid;
-
-  const discountVal = parseFloat(document.getElementById('dlvDiscount')?.value || 0) || 0;
-  const amountRecVal = parseFloat(document.getElementById('dlvPayAmount')?.value || 0) || 0;
-
-  const netTotal = Math.max(0, total - discountVal);
-  const totalPaid = alreadyPaid + amountRecVal;
-  const remainingBalance = Math.max(0, netTotal - totalPaid);
-  const extraPaid = Math.max(0, totalPaid - netTotal);
-
-  // Update Balance Due display
-  const balEl = document.getElementById('dlvPayBalance');
-  if (balEl) {
-    balEl.textContent = `₹${remainingBalance.toLocaleString('en-IN')}`;
-    balEl.style.color = remainingBalance > 0 ? '#F87171' : '#4ADE80';
-  }
-
-  // Update live feedback banner
-  const feedbackEl = document.getElementById('dlvLiveFeedback');
-  if (feedbackEl) {
-    if (extraPaid > 0) {
-      feedbackEl.style.display = 'block';
-      feedbackEl.style.background = 'rgba(99,102,241,0.12)';
-      feedbackEl.style.color = '#818CF8';
-      feedbackEl.style.border = '1px solid rgba(99,102,241,0.3)';
-      feedbackEl.innerHTML = `🌟 Fully Paid with <strong>+₹${extraPaid.toLocaleString('en-IN')} Extra</strong> credited to order!`;
-    } else if (remainingBalance === 0) {
-      feedbackEl.style.display = 'block';
-      feedbackEl.style.background = 'rgba(16,185,129,0.12)';
-      feedbackEl.style.color = '#4ADE80';
-      feedbackEl.style.border = '1px solid rgba(16,185,129,0.3)';
-      feedbackEl.innerHTML = `✓ Fully Settled &amp; Paid (₹0 Due)`;
-    } else {
-      feedbackEl.style.display = 'block';
-      feedbackEl.style.background = 'rgba(245,158,11,0.12)';
-      feedbackEl.style.color = '#FBBF24';
-      feedbackEl.style.border = '1px solid rgba(245,158,11,0.3)';
-      feedbackEl.innerHTML = `⚠️ Partial Payment: <strong>₹${remainingBalance.toLocaleString('en-IN')}</strong> will remain in balance.`;
-    }
-  }
-
-  // Payment mode toggle: show if amountRecVal > 0
-  const payModeContainer = document.getElementById('dlvPaymentModeContainer');
-  if (payModeContainer) {
-    payModeContainer.style.display = amountRecVal > 0 ? 'block' : 'none';
-  }
+  Utils.updateDeliverySettlement(getDeliverySettlementOpts());
 }
 
-document.getElementById('dlvDiscount')?.addEventListener('input', updateDeliveryCalculation);
-document.getElementById('dlvPayAmount')?.addEventListener('input', updateDeliveryCalculation);
+document.getElementById('dlvPayAmount')?.addEventListener('input', () => {
+  _deliveryState.amountEdited = true;
+  updateDeliveryCalculation();
+});
+document.getElementById('dlvPayMode')?.addEventListener('change', updateDeliveryCalculation);
+document.getElementById('dlvQuickAmountChips')?.querySelectorAll('[data-dlv-amt-mode]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    _deliveryState.amountEdited = true;
+    Utils.applyDeliveryQuickChip(btn.getAttribute('data-dlv-amt-mode'), getDeliverySettlementOpts());
+    updateDeliveryCalculation();
+  });
+});
 
 document.getElementById('closePayModalBtn')?.addEventListener('click', closePayModal);
 payModalBackdrop?.addEventListener('click', e => {
@@ -497,7 +728,6 @@ document.getElementById('dlvPayConfirmBtn')?.addEventListener('click', async () 
   const receiverInput = document.getElementById('dlvModalReceiverName');
   const recErrEl = document.getElementById('dlvReceiverError');
   const amountInput = document.getElementById('dlvPayAmount');
-  const discountInput = document.getElementById('dlvDiscount');
   const errEl = document.getElementById('dlvPayError');
   const confirmBtn = document.getElementById('dlvPayConfirmBtn');
 
@@ -509,9 +739,17 @@ document.getElementById('dlvPayConfirmBtn')?.addEventListener('click', async () 
   }
   if (recErrEl) recErrEl.style.display = 'none';
 
+  const selState = _deliveryState.unitCtrl ? _deliveryState.unitCtrl.getState() : null;
+  if (selState && selState.selectedCount === 0) {
+    if (errEl) {
+      errEl.textContent = 'Please select at least one garment unit to deliver.';
+      errEl.style.display = 'block';
+    }
+    return;
+  }
+
   const rawAmt = amountInput?.value.trim();
   const amt = parseFloat(rawAmt || 0) || 0;
-  const discountAmt = parseFloat(discountInput?.value.trim() || 0) || 0;
 
   if (amt < 0) {
     errEl.textContent = 'Please enter a valid amount (0 or more).';
@@ -521,30 +759,44 @@ document.getElementById('dlvPayConfirmBtn')?.addEventListener('click', async () 
   }
   errEl.style.display = 'none';
 
+  const isPartialUnitHandover = Boolean(selState && !selState.allRemainingSelected);
+
   // Lock UI
   confirmBtn.disabled = true;
   confirmBtn.textContent = 'Processing…';
 
   try {
     const payload = {
-      status: 'DELIVERED',
       receiverName: receiverName
     };
-    if (discountAmt > 0) {
-      payload.discountAmount = String(discountAmt);
+    if (!isPartialUnitHandover) {
+      payload.status = 'DELIVERED';
+    }
+    if (selState && selState.deliveredItemsPayload?.length > 0) {
+      payload.deliveredItems = selState.deliveredItemsPayload;
     }
     if (amt > 0) {
       payload.finalPayment = String(amt);
       payload.paymentMode = document.getElementById('dlvPayMode')?.value || 'CASH';
     }
 
-    await Api.put(`${API.ORDERS}/${_deliveryState.id}/status`, payload);
+    const updatedOrder = await Api.put(`${API.ORDERS}/${_deliveryState.id}/status`, payload);
 
-    Toast.success(`Order ${_deliveryState.orderNum} delivered to ${receiverName}! 🎉`);
+    const deliveredNow = selState ? selState.selectedCount : 0;
+    const isNowDelivered = String(updatedOrder?.status || '').toUpperCase() === 'DELIVERED';
+
+    Toast.success(
+      isNowDelivered
+        ? `Order ${_deliveryState.orderNum} delivered to ${receiverName}! 🎉`
+        : `Delivered ${deliveredNow} unit${deliveredNow === 1 ? '' : 's'} of ${_deliveryState.orderNum} to ${receiverName}!`
+    );
     closePayModal();
 
-    // Immediately remove from current list so it moves off the table instantly!
-    allOrders = allOrders.filter(o => o.id !== _deliveryState.id);
+    if (isNowDelivered) {
+      allOrders = allOrders.filter(o => o.id !== _deliveryState.id);
+    } else if (updatedOrder && updatedOrder.id) {
+      allOrders = allOrders.map(o => (o.id === updatedOrder.id ? updatedOrder : o));
+    }
     applySearch();
     updateLabels();
 
@@ -552,26 +804,40 @@ document.getElementById('dlvPayConfirmBtn')?.addEventListener('click', async () 
   } catch (err) {
     Toast.error(err?.message || 'Could not update delivery status');
     confirmBtn.disabled = false;
-    confirmBtn.textContent = '✓ Confirm Delivery';
+    confirmBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span id="dlvPayConfirmLabel">Confirm Delivery</span>`;
+    updateDeliveryCalculation();
   }
 });
 
 /* ── Mark as Delivered — opens payment modal ────────────────────────────── */
 window.markAsDelivered = async function (id, orderNum, totalAmt, paidAmt) {
-  let total = Number(totalAmt || 0);
-  let paid = Number(paidAmt || 0);
-  let custName = '';
+  let orderObj = allOrders.find(o => Number(o.id) === Number(id)) || null;
+  let total = Number(totalAmt || orderObj?.totalAmount || 0);
+  let paid = Number(paidAmt || orderObj?.paidAmount || 0);
+  let custName = orderObj?.customerName || '';
+  let orderPayMode = orderObj?.paymentMode ? String(orderObj.paymentMode).toUpperCase() : 'CASH';
 
   try {
     const order = await Api.get(`${API.ORDERS}/${id}`);
+    orderObj = order;
     total = Number(order.totalAmount || 0);
     paid = Number(order.paidAmount || 0);
     custName = order.customerName || '';
+    if (order.paymentMode) orderPayMode = String(order.paymentMode).toUpperCase();
   } catch (_) { /* use provided or fallback */ }
 
-  const balance = Math.max(0, total - paid);
+  const balance = orderObj?.balanceAmount != null ? Math.max(0, Number(orderObj.balanceAmount)) : Math.max(0, total - paid);
 
-  _deliveryState = { id, orderNum, total, paid, customerName: custName };
+  _deliveryState = {
+    id,
+    orderNum,
+    total,
+    paid,
+    customerName: custName,
+    order: orderObj,
+    unitCtrl: null,
+    amountEdited: false,
+  };
 
   // Populate modal
   document.getElementById('dlvPayOrderNum').textContent = orderNum;
@@ -587,25 +853,64 @@ window.markAsDelivered = async function (id, orderNum, totalAmt, paidAmt) {
   if (recErr) recErr.style.display = 'none';
 
   const isOps = isOperationsManager();
-  const discountInput = document.getElementById('dlvDiscount');
-  if (discountInput) discountInput.value = '';
 
   const amountInput = document.getElementById('dlvPayAmount');
   if (amountInput) {
     amountInput.value = (!isOps && balance > 0) ? balance : '';
   }
 
+  const modeSelect = document.getElementById('dlvPayMode');
+  if (modeSelect && ['CASH', 'UPI', 'CARD', 'BANK_TRANSFER'].includes(orderPayMode)) {
+    modeSelect.value = orderPayMode;
+  }
+
   const payErr = document.getElementById('dlvPayError');
   if (payErr) payErr.style.display = 'none';
 
-  document.getElementById('dlvPayConfirmBtn').disabled = false;
-  document.getElementById('dlvPayConfirmBtn').textContent = '✓ Confirm Delivery';
+  const confirmBtn = document.getElementById('dlvPayConfirmBtn');
+  if (confirmBtn) {
+    confirmBtn.disabled = false;
+    confirmBtn.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg><span id="dlvPayConfirmLabel">Confirm Delivery</span>`;
+  }
 
-  const paySummary = document.querySelector('#deliveryPayModalBackdrop .dlv-pay-summary');
+  // Unit Selector Section (shown when order has > 1 garment piece)
+  const unitSection = document.getElementById('dlvUnitSection');
+  const unitBody = document.getElementById('dlvUnitSelectorBody');
+  const settlementStep = document.getElementById('dlvSettlementStepBadge');
+  const unitSummary = Utils.getOrderGarmentUnitSummary(orderObj);
+  const showUnits = unitSummary.isMultiUnit && unitSummary.remainingCount > 0;
+
+  if (unitSection && unitBody) {
+    if (showUnits) {
+      unitBody.innerHTML = Utils.buildDeliveryUnitSelectorHtml(orderObj, 'dlvUnit');
+      unitSection.style.display = 'flex';
+      if (settlementStep) settlementStep.textContent = '3';
+      _deliveryState.unitCtrl = Utils.bindDeliveryUnitSelector(unitBody, orderObj, (selState) => {
+        if (!isOps && !_deliveryState.amountEdited && amountInput) {
+          const calc = Utils.updateDeliverySettlement({ ...getDeliverySettlementOpts(), unitSelection: selState });
+          if (selState.selectedCount > 0 && calc.dueBeforeDelivery > 0) {
+            amountInput.value = String(calc.selectedSuggested);
+          } else if (selState.selectedCount === 0) {
+            amountInput.value = '0';
+          }
+        }
+        updateDeliveryCalculation();
+      }, 'dlvUnit');
+    } else {
+      unitSection.style.display = 'none';
+      unitBody.innerHTML = '';
+      if (settlementStep) settlementStep.textContent = '2';
+    }
+  }
+
+  const paySummary = document.getElementById('dlvPaySummaryGrid');
   if (paySummary) paySummary.style.display = isOps ? 'none' : '';
 
-  const discountBox = discountInput?.closest('.dlv-pay-input-wrap')?.parentElement;
-  if (discountBox) discountBox.style.display = isOps ? 'none' : '';
+  const sectionPill = document.getElementById('dlvPaySectionPill');
+  if (sectionPill) sectionPill.style.display = isOps ? 'none' : '';
+
+  const settlementSection = document.getElementById('dlvSettlementSection');
+  if (settlementSection) settlementSection.style.display = isOps ? 'none' : '';
 
   // Informative banner if already fully paid (hidden for Ops)
   const nothingDue = document.getElementById('dlvPayNothingDue');
@@ -613,13 +918,7 @@ window.markAsDelivered = async function (id, orderNum, totalAmt, paidAmt) {
     nothingDue.style.display = (!isOps && balance <= 0) ? 'flex' : 'none';
   }
 
-  const amountRow = document.getElementById('dlvPayAmountRow');
-  if (amountRow) amountRow.style.display = isOps ? 'none' : 'block';
-
-  const payModeContainer = document.getElementById('dlvPaymentModeContainer');
-  if (payModeContainer) payModeContainer.style.display = isOps ? 'none' : '';
-
-  if (!isOps) updateDeliveryCalculation();
+  updateDeliveryCalculation();
 
   payModalBackdrop?.classList.remove('hidden');
   setTimeout(() => receiverInput?.focus(), 100);
@@ -656,107 +955,81 @@ window.viewDeliveryOrder = async function (id) {
     const order = await Api.get(`${API.ORDERS}/${id}`);
     const totalAmt = Number(order.totalAmount || 0);
     const paidAmt = Number(order.paidAmount || 0);
-    const balAmt = Math.max(0, totalAmt - paidAmt);
+    const isCancelled = String(order.status || '').toUpperCase() === 'CANCELLED';
+    const balAmt = isCancelled ? 0 : (order.balanceAmount != null ? Math.max(0, Number(order.balanceAmount)) : Math.max(0, totalAmt - paidAmt));
     const isDelivered = order.status === 'DELIVERED';
+    const isOps = isOperationsManager();
+    const canAddBalance = !isOps && !Utils.isReadOnlyUser() && !isCancelled && balAmt > 0;
+    const unitSummary = Utils.getOrderGarmentUnitSummary(order);
+    const deliverBtnLabel = unitSummary.hasPartialDelivery && unitSummary.remainingCount > 0
+      ? `Deliver Remaining (${unitSummary.remainingCount} ${unitSummary.remainingCount === 1 ? 'Item' : 'Items'})`
+      : 'Mark as Delivered';
 
     if (viewModalTitle) viewModalTitle.textContent = order.orderNumber || `#${order.id}`;
     if (viewModalSub) viewModalSub.textContent = `Registered on ${Utils.formatDate(order.orderDate || order.createdAt)}`;
 
     const safeOrderNum = (order.orderNumber || '').replace(/'/g, "\\'");
+    const garmentsHtml = Utils.buildViewOrderGarmentsHtml(order, { isOps });
+    const financialsHtml = Utils.buildViewOrderFinancialsHtml(order, {
+      isOps,
+      canAddBalance,
+      balWidgetPrefix: 'dlvViewBal',
+      modeLabelFn: modeLabel,
+    });
 
     viewModalBody.innerHTML = `
       <div style="display:flex;flex-direction:column;gap:14px;">
 
         <!-- Stage + Payment Row -->
-        <div style="display:flex;align-items:center;justify-content:space-between;
-                    background:rgba(255,255,255,0.03);padding:12px 16px;border-radius:8px;
-                    border:1px solid rgba(255,255,255,0.08);">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+                    background:var(--bg-surface-2);padding:12px 16px;border-radius:8px;
+                    border:1px solid var(--border-default);">
           <div>
             <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Stage</div>
-            <span class="dlv-badge ${stageCls(order.status)}">${stageLabel(order.status)}</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span class="dlv-badge ${stageCls(order.status)}">${stageLabel(order.status)}</span>
+              ${Utils.getPartialDeliveryBadgeHtml(order)}
+            </div>
           </div>
+          ${!isOps ? `
           <div style="text-align:right;">
             <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:4px;">Payment</div>
             <span class="dlv-badge ${payCls(order.paymentStatus)}">${payLabel(order.paymentStatus)}</span>
           </div>
+          ` : ''}
         </div>
 
         <!-- Customer -->
-        <div style="background:rgba(255,255,255,0.03);padding:14px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);">
+        <div style="background:var(--bg-surface-2);padding:14px 16px;border-radius:8px;border:1px solid var(--border-default);">
           <div style="font-size:10px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:10px;">Customer</div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div class="responsive-grid-2">
             <div>
               <div style="font-size:11px;color:var(--text-muted);">Name</div>
-              <div style="font-weight:600;font-size:14px;color:var(--text-primary);margin-top:2px;">${order.customerName || 'Customer'}</div>
+              <div style="font-weight:600;font-size:14px;color:var(--text-primary);margin-top:2px;">${Utils.escapeHtml(order.customerName || 'Customer')}</div>
             </div>
             <div>
               <div style="font-size:11px;color:var(--text-muted);">Mobile</div>
-              <div style="font-family:monospace;font-size:13px;color:var(--text-primary);margin-top:2px;">${order.customerMobile || '—'}</div>
+              <div style="font-family:monospace;font-size:13px;color:var(--text-primary);margin-top:2px;">${Utils.escapeHtml(order.customerMobile || '—')}</div>
             </div>
           </div>
         </div>
 
-        ${order.garmentType ? `
-        <!-- Garment & Measurements -->
-        <div style="background:rgba(255,255,255,0.03);padding:14px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-            <div style="font-size:10px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.5px;">Garment & Specs</div>
-            <span class="badge" style="font-size:11px;font-weight:700;padding:3px 8px;border-radius:4px;background:${order.garmentType === 'BLOUSE' ? 'rgba(236,72,153,0.15)' : 'rgba(59,130,246,0.15)'};color:${order.garmentType === 'BLOUSE' ? '#F472B6' : '#60A5FA'};border:1px solid ${order.garmentType === 'BLOUSE' ? 'rgba(236,72,153,0.3)' : 'rgba(59,130,246,0.3)'};">
-              ${order.garmentType === 'BLOUSE' ? '👗 Blouse' : '👘 Chudi'}
-            </span>
-          </div>
-          ${order.measurements && Object.keys(order.measurements).length > 0 ? `
-            <div style="display:grid;grid-template-columns:repeat(auto-fill, minmax(80px, 1fr));gap:6px;margin-top:8px;">
-              ${Object.entries(order.measurements).map(([k, v]) => `
-                <div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.06);border-radius:5px;padding:4px 6px;text-align:center;">
-                  <div style="font-size:9px;font-weight:700;color:var(--text-muted);text-transform:uppercase;">${k}</div>
-                  <div style="font-size:12px;font-weight:700;color:var(--text-primary);margin-top:2px;">${v}</div>
-                </div>
-              `).join('')}
-            </div>
-          ` : `
-            <div style="font-size:12px;color:var(--text-muted);font-style:italic;">No recorded measurements</div>
-          `}
-        </div>
-        ` : ''}
+        ${garmentsHtml}
 
         <!-- Dates -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
-          <div style="background:rgba(255,255,255,0.03);padding:12px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);">
+        <div class="responsive-grid-2">
+          <div style="background:var(--bg-surface-2);padding:12px 16px;border-radius:8px;border:1px solid var(--border-default);">
             <div style="font-size:11px;color:var(--text-muted);">Order Date</div>
             <div style="font-weight:600;font-size:13px;color:var(--text-primary);margin-top:2px;">${Utils.formatDate(order.orderDate || order.createdAt)}</div>
           </div>
-          <div style="background:rgba(255,255,255,0.03);padding:12px 16px;border-radius:8px;border:1px solid rgba(255,255,255,0.08);">
+          <div style="background:var(--bg-surface-2);padding:12px 16px;border-radius:8px;border:1px solid var(--border-default);">
             <div style="font-size:11px;color:var(--text-muted);">Target Delivery</div>
             <div style="font-weight:600;font-size:13px;color:var(--status-completed);margin-top:2px;">${Utils.formatDate(order.deliveryDate)}</div>
           </div>
         </div>
 
         <!-- Payment Breakdown (hidden for Operations Manager) -->
-        ${!isOperationsManager() ? `
-        <div style="background:rgba(16,185,129,0.07);padding:16px;border-radius:8px;border:1px solid rgba(16,185,129,0.2);">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-            <div style="font-size:10px;font-weight:700;color:#10B981;text-transform:uppercase;letter-spacing:0.5px;">Payment Breakdown</div>
-            <div style="font-size:11px;font-weight:600;color:var(--text-primary);background:var(--bg-surface-3);padding:3px 8px;border-radius:4px;">
-              ${modeLabel(order.paymentMode)}
-            </div>
-          </div>
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
-            <div>
-              <div style="font-size:10px;color:var(--text-muted);">Total</div>
-              <div style="font-weight:700;font-size:15px;color:var(--text-primary);margin-top:2px;">₹${totalAmt.toLocaleString('en-IN')}</div>
-            </div>
-            <div>
-              <div style="font-size:10px;color:var(--text-muted);">Paid</div>
-              <div style="font-weight:700;font-size:15px;color:var(--status-completed);margin-top:2px;">₹${paidAmt.toLocaleString('en-IN')}</div>
-            </div>
-            <div>
-              <div style="font-size:10px;color:var(--text-muted);">Balance</div>
-              <div style="font-weight:700;font-size:15px;color:${balAmt > 0 ? 'var(--status-delayed)' : 'var(--status-completed)'};margin-top:2px;">₹${balAmt.toLocaleString('en-IN')}</div>
-            </div>
-          </div>
-        </div>
-        ` : ''}
+        ${financialsHtml}
 
         <!-- Action / Status Banner -->
         ${!isDelivered ? `
@@ -778,7 +1051,7 @@ window.viewDeliveryOrder = async function (id) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12l5 5L20 7"/>
             </svg>
-            Mark as Delivered
+            ${deliverBtnLabel}
           </button>
         ` : `
           <div style="
@@ -789,11 +1062,18 @@ window.viewDeliveryOrder = async function (id) {
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <path d="M5 12l5 5L20 7"/>
             </svg>
-            Order Successfully Delivered
+            Order Successfully Delivered${order.receiverName ? ` · Received by ${Utils.escapeHtml(order.receiverName)}` : ''}
           </div>
         `}
       </div>
     `;
+
+    if (canAddBalance) {
+      Utils.bindBalancePaymentForm(viewModalBody, order, balAmt, async (orderId) => {
+        await Promise.all([loadStats(), loadOrders()]);
+        await window.viewDeliveryOrder(orderId);
+      }, 'dlvViewBal');
+    }
   } catch (err) {
     viewModalBody.innerHTML = `
       <div style="padding:30px;text-align:center;color:#F87171;">
@@ -920,7 +1200,10 @@ const archiveErrorEl = document.getElementById('archiveError');
 
 function closeArchiveModal() {
   archiveModalBackdrop?.classList.add('hidden');
-  if (archivePasswordInput) archivePasswordInput.value = '';
+  if (archivePasswordInput) {
+    archivePasswordInput.value = '';
+    archivePasswordInput.setAttribute('readonly', '');
+  }
   if (archiveErrorEl) archiveErrorEl.style.display = 'none';
   if (archiveConfirmBtn) {
     archiveConfirmBtn.disabled = true;
@@ -947,6 +1230,7 @@ document.getElementById('btnDeleteOld')?.addEventListener('click', async () => {
     document.getElementById('archiveToKeepCount').textContent = res?.toKeep ?? 0;
     document.getElementById('archiveCutoffDate').textContent = res?.cutoffDate ?? '—';
 
+    archivePasswordInput?.removeAttribute('readonly');
     archivePasswordInput.value = '';
     archiveConfirmBtn.disabled = true;
     archiveConfirmBtn.textContent = '🗑 Delete Old Records';
@@ -995,8 +1279,14 @@ archiveConfirmBtn?.addEventListener('click', async () => {
 
 /* ── Refresh all ────────────────────────────────────────────────────────── */
 
-async function refresh() {
-  await Promise.all([loadStats(), loadOrders()]);
+async function refresh(silent = false) {
+  if (_isRefreshingDlv) return;
+  _isRefreshingDlv = true;
+  try {
+    await Promise.all([loadStats(silent), loadOrders(silent)]);
+  } finally {
+    _isRefreshingDlv = false;
+  }
 }
 
 document.getElementById('refreshBtn').addEventListener('click', async () => {
@@ -1005,12 +1295,73 @@ document.getElementById('refreshBtn').addEventListener('click', async () => {
   Toast.success('Data refreshed');
 });
 
+/* ── Mobile Cards Menu & Actions ───────────────────────────────────────── */
+function closeAllDlvMobileMenus(exceptMenu = null) {
+  document.querySelectorAll('.dlv-mcard-menu:not(.hidden)').forEach(menu => {
+    if (menu !== exceptMenu) menu.classList.add('hidden');
+  });
+}
+
+function bindMobileDeliveryUI() {
+  if (typeof Sidebar !== 'undefined' && typeof Sidebar.bindBottomNav === 'function') {
+    Sidebar.bindBottomNav(document.getElementById('dlvBottomNav'));
+  }
+
+  if (mobileCardsEl) {
+    mobileCardsEl.addEventListener('click', e => {
+      const moreBtn = e.target.closest('.dlv-mcard-more-btn');
+      if (moreBtn) {
+        e.stopPropagation();
+        const menu = moreBtn.nextElementSibling;
+        closeAllDlvMobileMenus(menu);
+        menu?.classList.toggle('hidden');
+        return;
+      }
+
+      const actionEl = e.target.closest('[data-dlv-action]');
+      if (actionEl) {
+        e.stopPropagation();
+        closeAllDlvMobileMenus();
+        const id = Number(actionEl.dataset.id);
+        const orderNum = actionEl.dataset.num || '';
+        const action = actionEl.dataset.dlvAction;
+        if (action === 'view' && id && typeof window.viewDeliveryOrder === 'function') {
+          window.viewDeliveryOrder(id);
+        } else if (action === 'deliver' && id && typeof window.markAsDelivered === 'function') {
+          window.markAsDelivered(id, orderNum);
+        }
+        return;
+      }
+
+      if (e.target.closest('a, button, .dlv-mcard-menu')) return;
+      if (typeof Utils !== 'undefined' && Utils.hasTextSelection()) return;
+
+      const card = e.target.closest('.dlv-mobile-card');
+      const id = Number(card?.dataset.id);
+      if (id && typeof window.viewDeliveryOrder === 'function') {
+        closeAllDlvMobileMenus();
+        window.viewDeliveryOrder(id);
+      }
+    });
+  }
+
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.dlv-mcard-more-wrap')) {
+      closeAllDlvMobileMenus();
+    }
+  });
+}
+
 /* ── Init ───────────────────────────────────────────────────────────────── */
 document.addEventListener('DOMContentLoaded', async () => {
   if (!Router.protect([ROLES.ADMIN, ROLES.RECEPTION, ROLES.OPERATIONS_MANAGER])) return;
 
   Sidebar.init({ activePage: 'delivery' });
   Header.init({ title: 'Deliveries', subtitle: 'Delivery Management' });
+  bindMobileDeliveryUI();
+  clearBrowserSearchAutofill();
+  setTimeout(clearBrowserSearchAutofill, 150);
+  window.addEventListener('pageshow', clearBrowserSearchAutofill);
 
   if (typeof StageRegistry !== 'undefined') {
     try { await StageRegistry.init(); } catch (_) { }
@@ -1018,7 +1369,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   await refresh();
 
-  // Auto-refresh every 15s + focus refresh
-  setInterval(refresh, 15000);
-  window.addEventListener('focus', refresh);
+  // Auto-refresh every 15s + focus refresh (silent, non-destructive)
+  setInterval(() => {
+    if (!document.hidden) refresh(true);
+  }, 15000);
+  window.addEventListener('focus', () => {
+    if (!document.hidden) refresh(true);
+  });
 });

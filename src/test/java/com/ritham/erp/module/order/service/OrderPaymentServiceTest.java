@@ -7,6 +7,7 @@ import com.ritham.erp.module.branch.repository.BranchRepository;
 import com.ritham.erp.module.customer.entity.Customer;
 import com.ritham.erp.module.customer.repository.CustomerRepository;
 import com.ritham.erp.module.customer.service.CustomerMeasurementService;
+import com.ritham.erp.module.order.dto.CancelOrderRequest;
 import com.ritham.erp.module.order.dto.CreateOrderRequest;
 import com.ritham.erp.module.order.dto.OrderMapper;
 import com.ritham.erp.module.order.dto.OrderPaymentResponse;
@@ -141,7 +142,7 @@ class OrderPaymentServiceTest {
         when(customerRepository.findByCustomerMobile("9876543210")).thenReturn(Optional.of(testCustomer));
         when(orderRepository.save(any(CustomerOrder.class))).thenReturn(testOrder);
 
-        orderService.updateStatus(101L, "COMPLETED", new BigDecimal("2000.00"), "CASH", null, null, "Receiver A", null);
+        orderService.updateStatus(101L, "COMPLETED", new BigDecimal("2000.00"), "CASH", null, null, "Receiver A");
 
         ArgumentCaptor<OrderPayment> captor = ArgumentCaptor.forClass(OrderPayment.class);
         verify(orderPaymentRepository, times(1)).save(captor.capture());
@@ -270,7 +271,7 @@ class OrderPaymentServiceTest {
         when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(i -> i.getArgument(0));
 
         // Attempting stage transition passing "CASH" as paymentMode, but finalPayment is null
-        OrderResponse res = orderService.updateStatus(101L, "CUTTING", null, "CASH", null, null, null, null);
+        OrderResponse res = orderService.updateStatus(101L, "CUTTING", null, "CASH", null, null, null);
 
         assertEquals("CUTTING", res.getStatus());
         // Original intake paymentMode was "UPI", must NOT be overwritten by "CASH"
@@ -305,7 +306,7 @@ class OrderPaymentServiceTest {
         when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(i -> i.getArgument(0));
 
         // Final payment collected in CASH
-        OrderResponse res = orderService.updateStatus(101L, "DELIVERED", new BigDecimal("2000.00"), "CASH", null, null, "Priya", null);
+        OrderResponse res = orderService.updateStatus(101L, "DELIVERED", new BigDecimal("2000.00"), "CASH", null, null, "Priya");
 
         assertEquals("DELIVERED", res.getStatus());
         assertEquals(new BigDecimal("3000.00"), res.getPaidAmount());
@@ -665,7 +666,7 @@ class OrderPaymentServiceTest {
         when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
         when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        OrderResponse res = orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, null, null, null, null, "Priya Sharma", null);
+        OrderResponse res = orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, null, null, null, null, "Priya Sharma");
         assertEquals(OrderService.STATUS_DELIVERED, res.getStatus());
         assertEquals(OrderService.PAYMENT_STATUS_PARTIAL, res.getPaymentStatus());
         assertEquals("Priya Sharma", res.getReceiverName());
@@ -683,7 +684,7 @@ class OrderPaymentServiceTest {
                 OrderPayment.builder().orderId(101L).amount(new BigDecimal("2000.00")).paymentMethod("CASH").build()
         ));
 
-        OrderResponse res = orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, new BigDecimal("2000.00"), "CASH", null, null, "Priya Sharma", null);
+        OrderResponse res = orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, new BigDecimal("2000.00"), "CASH", null, null, "Priya Sharma");
         assertEquals(OrderService.STATUS_DELIVERED, res.getStatus());
         assertEquals(OrderService.PAYMENT_STATUS_PAID, res.getPaymentStatus());
         assertEquals("Priya Sharma", res.getReceiverName());
@@ -695,32 +696,9 @@ class OrderPaymentServiceTest {
         when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
 
         AppException ex = assertThrows(AppException.class, () ->
-                orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, new BigDecimal("-500.00"), "CASH", null, null, "Priya", null));
+                orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, new BigDecimal("-500.00"), "CASH", null, null, "Priya"));
         assertEquals(ErrorCode.VALIDATION_FAILED, ex.getErrorCode());
         assertTrue(ex.getMessage().contains("Payment amount cannot be negative"));
-    }
-
-    @Test
-    void testUpdateStatus_negativeDiscount_throwsValidationException() {
-        testOrder.setStatus(OrderService.STATUS_READY_TO_DELIVERY);
-        when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
-
-        AppException ex = assertThrows(AppException.class, () ->
-                orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, null, null, null, null, "Priya", new BigDecimal("-100.00")));
-        assertEquals(ErrorCode.VALIDATION_FAILED, ex.getErrorCode());
-        assertTrue(ex.getMessage().contains("Discount amount cannot be negative"));
-    }
-
-    @Test
-    void testUpdateStatus_discountExceedsTotal_throwsValidationException() {
-        testOrder.setStatus(OrderService.STATUS_READY_TO_DELIVERY);
-        testOrder.setTotalAmount(new BigDecimal("3000.00"));
-        when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
-
-        AppException ex = assertThrows(AppException.class, () ->
-                orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, null, null, null, null, "Priya", new BigDecimal("3500.00")));
-        assertEquals(ErrorCode.VALIDATION_FAILED, ex.getErrorCode());
-        assertTrue(ex.getMessage().contains("Discount amount cannot exceed total order amount"));
     }
 
     @Test
@@ -731,7 +709,7 @@ class OrderPaymentServiceTest {
         when(customerRepository.findByCustomerMobile("9876543210")).thenReturn(Optional.of(testCustomer));
         when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        OrderResponse res = orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, null, null, null, null, null, null);
+        OrderResponse res = orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, null, null, null, null, null);
         assertEquals(OrderService.STATUS_DELIVERED, res.getStatus());
         assertEquals("Priya Sharma", res.getReceiverName());
     }
@@ -911,8 +889,169 @@ class OrderPaymentServiceTest {
         when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
 
         AppException ex = assertThrows(AppException.class, () ->
-                orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, new BigDecimal("2500.00"), "CASH", null, null, "Priya", null));
+                orderService.updateStatus(101L, OrderService.STATUS_DELIVERED, new BigDecimal("2500.00"), "CASH", null, null, "Priya"));
         assertEquals(ErrorCode.VALIDATION_FAILED, ex.getErrorCode());
         assertTrue(ex.getMessage().contains("exceeds remaining balance"));
+    }
+
+    @Test
+    void testCancelOrder_fullRefundWithExistingLedger_recordsNegativeRefundAndUpdatesStatus() {
+        java.util.List<OrderPayment> ledger = new java.util.ArrayList<>();
+        ledger.add(OrderPayment.builder()
+                .id(1L).orderId(101L)
+                .paymentType(OrderService.PAYMENT_TYPE_ADVANCE)
+                .paymentMethod("UPI")
+                .amount(new BigDecimal("1000.00"))
+                .paymentDate(LocalDateTime.now().minusDays(1))
+                .build());
+
+        when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
+        when(customerRepository.findByCustomerMobile("9876543210")).thenReturn(Optional.of(testCustomer));
+        when(orderPaymentRepository.findByOrderIdOrderByPaymentDateAsc(101L)).thenAnswer(inv -> new java.util.ArrayList<>(ledger));
+        when(orderPaymentRepository.save(any(OrderPayment.class))).thenAnswer(inv -> {
+            OrderPayment p = inv.getArgument(0);
+            p.setId((long) (ledger.size() + 1));
+            ledger.add(p);
+            return p;
+        });
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CancelOrderRequest req = CancelOrderRequest.builder()
+                .refundAmount(new BigDecimal("1000.00"))
+                .refundMode("CASH")
+                .cancelReason("Customer changed mind")
+                .build();
+
+        OrderResponse res = orderService.cancelOrder(101L, req);
+
+        assertEquals(OrderService.STATUS_CANCELLED, res.getStatus());
+        assertEquals(0, new BigDecimal("0.00").compareTo(res.getPaidAmount()));
+        assertEquals(0, new BigDecimal("1000.00").compareTo(res.getRefundAmount()));
+        assertEquals("CASH", res.getRefundMode());
+        assertEquals("Customer changed mind", res.getCancelReason());
+        assertNotNull(res.getCancelledAt());
+        assertEquals(OrderService.PAYMENT_STATUS_REFUNDED, res.getPaymentStatus());
+        assertEquals(0, BigDecimal.ZERO.compareTo(res.getBalanceAmount()));
+        assertEquals(2, ledger.size());
+        assertEquals(OrderService.PAYMENT_TYPE_REFUND, ledger.get(1).getPaymentType());
+        assertEquals(0, new BigDecimal("-1000.00").compareTo(ledger.get(1).getAmount()));
+    }
+
+    @Test
+    void testCancelOrder_partialRefund_retainsRemainingPaidAndMarksPartiallyRefunded() {
+        java.util.List<OrderPayment> ledger = new java.util.ArrayList<>();
+        ledger.add(OrderPayment.builder()
+                .id(1L).orderId(101L)
+                .paymentType(OrderService.PAYMENT_TYPE_ADVANCE)
+                .paymentMethod("UPI")
+                .amount(new BigDecimal("1000.00"))
+                .paymentDate(LocalDateTime.now().minusDays(1))
+                .build());
+
+        when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
+        when(customerRepository.findByCustomerMobile("9876543210")).thenReturn(Optional.of(testCustomer));
+        when(orderPaymentRepository.findByOrderIdOrderByPaymentDateAsc(101L)).thenAnswer(inv -> new java.util.ArrayList<>(ledger));
+        when(orderPaymentRepository.save(any(OrderPayment.class))).thenAnswer(inv -> {
+            OrderPayment p = inv.getArgument(0);
+            p.setId((long) (ledger.size() + 1));
+            ledger.add(p);
+            return p;
+        });
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CancelOrderRequest req = CancelOrderRequest.builder()
+                .refundAmount(new BigDecimal("600.00"))
+                .refundMode("UPI")
+                .cancelReason("Cutting charges deducted")
+                .build();
+
+        OrderResponse res = orderService.cancelOrder(101L, req);
+
+        assertEquals(OrderService.STATUS_CANCELLED, res.getStatus());
+        assertEquals(0, new BigDecimal("400.00").compareTo(res.getPaidAmount()));
+        assertEquals(0, new BigDecimal("600.00").compareTo(res.getRefundAmount()));
+        assertEquals(OrderService.PAYMENT_STATUS_PARTIALLY_REFUNDED, res.getPaymentStatus());
+        assertEquals(0, BigDecimal.ZERO.compareTo(res.getBalanceAmount()));
+    }
+
+    @Test
+    void testCancelOrder_noRefund_retainsPaidAmountAndDoesNotInsertRefundLedger() {
+        when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
+        when(customerRepository.findByCustomerMobile("9876543210")).thenReturn(Optional.of(testCustomer));
+        when(orderPaymentRepository.findByOrderIdOrderByPaymentDateAsc(101L)).thenReturn(List.of());
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CancelOrderRequest req = CancelOrderRequest.builder()
+                .refundAmount(BigDecimal.ZERO)
+                .cancelReason("Work already completed")
+                .build();
+
+        OrderResponse res = orderService.cancelOrder(101L, req);
+
+        assertEquals(OrderService.STATUS_CANCELLED, res.getStatus());
+        assertEquals(0, new BigDecimal("1000.00").compareTo(res.getPaidAmount()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(res.getRefundAmount()));
+        assertNull(res.getRefundMode());
+        assertEquals(OrderService.PAYMENT_STATUS_PARTIAL, res.getPaymentStatus());
+        verify(orderPaymentRepository, never()).save(any(OrderPayment.class));
+    }
+
+    @Test
+    void testCancelOrder_legacyPaidOrderWithoutLedger_backfillsBeforeRefund() {
+        java.util.List<OrderPayment> ledger = new java.util.ArrayList<>();
+        testOrder.setOrderDate(LocalDateTime.now().minusDays(3));
+
+        when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
+        when(customerRepository.findByCustomerMobile("9876543210")).thenReturn(Optional.of(testCustomer));
+        when(orderPaymentRepository.findByOrderIdOrderByPaymentDateAsc(101L)).thenAnswer(inv -> new java.util.ArrayList<>(ledger));
+        when(orderPaymentRepository.save(any(OrderPayment.class))).thenAnswer(inv -> {
+            OrderPayment p = inv.getArgument(0);
+            p.setId((long) (ledger.size() + 1));
+            ledger.add(p);
+            return p;
+        });
+        when(orderRepository.save(any(CustomerOrder.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        CancelOrderRequest req = CancelOrderRequest.builder()
+                .refundAmount(new BigDecimal("1000.00"))
+                .refundMode("CASH")
+                .build();
+
+        OrderResponse res = orderService.cancelOrder(101L, req);
+
+        assertEquals(2, ledger.size());
+        assertEquals(OrderService.PAYMENT_TYPE_ADVANCE, ledger.get(0).getPaymentType());
+        assertEquals(0, new BigDecimal("1000.00").compareTo(ledger.get(0).getAmount()));
+        assertEquals(OrderService.PAYMENT_TYPE_REFUND, ledger.get(1).getPaymentType());
+        assertEquals(0, new BigDecimal("-1000.00").compareTo(ledger.get(1).getAmount()));
+        assertEquals(0, new BigDecimal("0.00").compareTo(res.getPaidAmount()));
+        assertEquals(OrderService.PAYMENT_STATUS_REFUNDED, res.getPaymentStatus());
+    }
+
+    @Test
+    void testCancelOrder_refundExceedsPaid_throwsValidationException() {
+        when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
+
+        CancelOrderRequest req = CancelOrderRequest.builder()
+                .refundAmount(new BigDecimal("1200.00"))
+                .refundMode("CASH")
+                .build();
+
+        AppException ex = assertThrows(AppException.class, () -> orderService.cancelOrder(101L, req));
+        assertEquals(ErrorCode.VALIDATION_FAILED, ex.getErrorCode());
+        assertTrue(ex.getMessage().contains("cannot exceed paid amount"));
+    }
+
+    @Test
+    void testCancelOrder_deliveredOrAlreadyCancelled_throwsCannotBeCancelled() {
+        testOrder.setStatus(OrderService.STATUS_DELIVERED);
+        when(orderRepository.findById(101L)).thenReturn(Optional.of(testOrder));
+
+        AppException ex1 = assertThrows(AppException.class, () -> orderService.cancelOrder(101L, new CancelOrderRequest()));
+        assertEquals(ErrorCode.ORDER_CANNOT_BE_CANCELLED, ex1.getErrorCode());
+
+        testOrder.setStatus(OrderService.STATUS_CANCELLED);
+        AppException ex2 = assertThrows(AppException.class, () -> orderService.cancelOrder(101L, new CancelOrderRequest()));
+        assertEquals(ErrorCode.ORDER_CANNOT_BE_CANCELLED, ex2.getErrorCode());
     }
 }

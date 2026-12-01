@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../../css/utilities.css">
   <link rel="stylesheet" href="order-desk.css">
 </head>
-<body>
+<body class="has-bottom-nav">
 
   <div class="app-layout" id="app">
 
@@ -72,7 +72,7 @@
           <!-- ── KPI Stats Grid ─────────────────────────────────────────── -->
           <div class="od-kpi-grid" id="statsRow">
             <!-- Populated dynamically by JS with skeletons initial state -->
-            <div class="od-kpi-card skeleton-card">
+            <div class="od-kpi-card od-kpi-card--orders skeleton-card">
               <div class="od-kpi-header">
                 <div class="skeleton" style="height:12px; width:90px; border-radius:4px;"></div>
                 <div class="skeleton" style="height:32px; width:32px; border-radius:8px;"></div>
@@ -80,7 +80,7 @@
               <div class="skeleton" style="height:32px; width:60px; border-radius:6px; margin: 12px 0 6px;"></div>
               <div class="skeleton" style="height:12px; width:120px; border-radius:4px;"></div>
             </div>
-            <div class="od-kpi-card skeleton-card">
+            <div class="od-kpi-card od-kpi-card--production skeleton-card">
               <div class="od-kpi-header">
                 <div class="skeleton" style="height:12px; width:90px; border-radius:4px;"></div>
                 <div class="skeleton" style="height:32px; width:32px; border-radius:8px;"></div>
@@ -88,7 +88,7 @@
               <div class="skeleton" style="height:32px; width:60px; border-radius:6px; margin: 12px 0 6px;"></div>
               <div class="skeleton" style="height:12px; width:120px; border-radius:4px;"></div>
             </div>
-            <div class="od-kpi-card skeleton-card">
+            <div class="od-kpi-card od-kpi-card--ready skeleton-card">
               <div class="od-kpi-header">
                 <div class="skeleton" style="height:12px; width:90px; border-radius:4px;"></div>
                 <div class="skeleton" style="height:32px; width:32px; border-radius:8px;"></div>
@@ -96,7 +96,7 @@
               <div class="skeleton" style="height:32px; width:60px; border-radius:6px; margin: 12px 0 6px;"></div>
               <div class="skeleton" style="height:12px; width:120px; border-radius:4px;"></div>
             </div>
-            <div class="od-kpi-card skeleton-card">
+            <div class="od-kpi-card od-kpi-card--revenue skeleton-card">
               <div class="od-kpi-header">
                 <div class="skeleton" style="height:12px; width:90px; border-radius:4px;"></div>
                 <div class="skeleton" style="height:32px; width:32px; border-radius:8px;"></div>
@@ -129,7 +129,7 @@
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                       </svg>
-                      <input type="text" id="orderSearch" class="od-search-input" placeholder="Search order#, customer, mobile…" autocomplete="off">
+                      <input type="search" id="orderSearch" name="odOrderFilterQuery" class="od-search-input" placeholder="Search order#, customer, mobile…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">
                       <button type="button" class="od-search-clear" id="searchClearBtn" title="Clear search" style="display:none;">&times;</button>
                     </div>
                     <a href="../order/order.html" class="btn btn-secondary btn-sm od-view-all-btn">
@@ -177,7 +177,11 @@
                       <!-- Loaded by JS -->
                     </tbody>
                   </table>
+                  <div class="od-mobile-cards" id="ordersMobileList"></div>
                 </div>
+
+                <!-- Pagination Bar (5 orders per page) -->
+                <div class="od-pagination-bar" id="odPaginationBar" style="display: none;"></div>
 
                 <!-- Table Footer -->
                 <div class="od-table-footer">
@@ -195,6 +199,49 @@
         </div><!-- /content-inner -->
       </main>
     </div><!-- /main-wrapper -->
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="od-bottom-nav" id="odBottomNav" aria-label="Order Desk Mobile Navigation">
+      <a class="od-bnav-item" id="bnavDashboard" href="../operations-desk/operations-desk.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span class="od-bnav-label">Dashboard</span>
+      </a>
+      <a class="od-bnav-item" id="bnavProduction" href="../production-desk/production-desk.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v18h18"></path>
+          <path d="M7 15l4-4 4 3 5-6"></path>
+        </svg>
+        <span class="od-bnav-label">Production</span>
+      </a>
+      <a class="od-bnav-item active" id="bnavOrders" href="../order/order.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+          <path d="M9 12l2 2 4-4"></path>
+        </svg>
+        <span class="od-bnav-label">Orders</span>
+      </a>
+      <a class="od-bnav-item" id="bnavDeliveries" href="../delivery/delivery.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1" y="3" width="15" height="13"></rect>
+          <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+          <circle cx="5.5" cy="18.5" r="2.5"></circle>
+          <circle cx="18.5" cy="18.5" r="2.5"></circle>
+        </svg>
+        <span class="od-bnav-label">Deliveries</span>
+      </a>
+      <button type="button" class="od-bnav-item" id="bnavMoreBtn" aria-label="More navigation menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="5" cy="12" r="1.3" fill="currentColor"></circle>
+          <circle cx="12" cy="12" r="1.3" fill="currentColor"></circle>
+          <circle cx="19" cy="12" r="1.3" fill="currentColor"></circle>
+        </svg>
+        <span class="od-bnav-label">More</span>
+      </button>
+    </nav>
   </div><!-- /app-layout -->
 
   <!-- Scripts -->

@@ -242,11 +242,11 @@ public interface CustomerOrderRepository extends JpaRepository<CustomerOrder, Lo
 
     @Query("""
         SELECT COUNT(o),
-               COALESCE(SUM(CASE WHEN (o.totalAmount - COALESCE(o.discountAmount, 0)) > 0
+               COALESCE(SUM(CASE WHEN UPPER(o.status) <> 'CANCELLED' AND (o.totalAmount - COALESCE(o.discountAmount, 0)) > 0
                                  THEN (o.totalAmount - COALESCE(o.discountAmount, 0))
                                  ELSE 0 END), 0),
                COALESCE(SUM(o.paidAmount), 0),
-               COALESCE(SUM(CASE WHEN (o.totalAmount - COALESCE(o.discountAmount, 0) - COALESCE(o.paidAmount, 0)) > 0 
+               COALESCE(SUM(CASE WHEN UPPER(o.status) <> 'CANCELLED' AND (o.totalAmount - COALESCE(o.discountAmount, 0) - COALESCE(o.paidAmount, 0)) > 0 
                                  THEN (o.totalAmount - COALESCE(o.discountAmount, 0) - COALESCE(o.paidAmount, 0)) 
                                  ELSE 0 END), 0),
                COALESCE(SUM(CASE WHEN UPPER(o.status) IN ('DELIVERED', 'COMPLETED') THEN 1 ELSE 0 END), 0),

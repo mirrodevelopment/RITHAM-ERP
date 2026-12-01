@@ -73,6 +73,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   const stageFilterStatus = document.getElementById('stageFilterStatus');
   const stageTableCard = document.getElementById('stageTableCard');
   const stageTableBody = document.getElementById('stageTableBody');
+  const stageMobileCards = document.getElementById('stageMobileCards');
+  const stgMobileCountLine = document.getElementById('stgMobileCountLine');
+  const stgMobileFilterToggleBtn = document.getElementById('stgMobileFilterToggleBtn');
+  const stgFilterWrap = document.getElementById('stgFilterWrap');
   const workflowRibbon = document.getElementById('workflowRibbon');
   const scrollWorkflowRightBtn = document.getElementById('scrollWorkflowRightBtn');
 
@@ -158,6 +162,18 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (stageSearchInput) stageSearchInput.addEventListener('input', renderViews);
   if (stageFilterStaff) stageFilterStaff.addEventListener('change', renderViews);
   if (stageFilterStatus) stageFilterStatus.addEventListener('change', renderViews);
+
+  if (stgMobileFilterToggleBtn && stgFilterWrap) {
+    stgMobileFilterToggleBtn.addEventListener('click', () => {
+      stgFilterWrap.classList.toggle('is-collapsed');
+    });
+  }
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.stg-mcard-menu-wrap')) {
+      document.querySelectorAll('.stg-mcard-menu').forEach(m => m.classList.add('hidden'));
+    }
+  });
 
   // Scroll ribbon helper
   if (scrollWorkflowRightBtn && workflowRibbon) {
@@ -264,17 +280,23 @@ document.addEventListener('DOMContentLoaded', async () => {
       const stageKey = (stg.stageKey || '').toUpperCase();
       const stageWorkers = (allEmployees || []).filter(e => (e.stage || '').toUpperCase() === stageKey);
       const isLast = idx === activeStages.length - 1;
+      const color = stg.color || '#818cf8';
+      const bg = stg.bgColor || hexToRgba(color, 0.15);
 
       return `
-        <div class="workflow-step-node" id="ribbon-step-${stg.id}" onclick="window.scrollToStage(${stg.id})" title="Jump to ${stg.title}">
-          <span class="step-seq-pill">#${String(idx + 1).padStart(2, '0')}</span>
-          <span style="color:${stg.color || '#818cf8'}; display:flex; align-items:center;">
-            ${getStageIconSvg(stg.stageKey || stg.title)}
-          </span>
-          <span class="step-title-text">${stg.title}</span>
+        <div class="workflow-step-node" id="ribbon-step-${stg.id}" onclick="window.scrollToStage(${stg.id})" title="Jump to ${escapeStageHtml(stg.title)}">
+          <div class="stg-ribbon-top">
+            <span class="stg-ribbon-icon-box" style="color:${color}; background:${bg}; display:inline-flex; align-items:center; justify-content:center;">
+              ${getStageIconSvg(stg.stageKey || stg.title)}
+            </span>
+            <div class="stg-ribbon-meta">
+              <span class="step-seq-pill">#${String(idx + 1).padStart(2, '0')}</span>
+              <span class="step-title-text">${escapeStageHtml(stg.title)}</span>
+            </div>
+          </div>
           <span class="step-worker-chip" title="${stageWorkers.length} assigned workers">${stageWorkers.length}w</span>
         </div>
-        ${!isLast ? '<span class="workflow-separator">→</span>' : ''}
+        ${!isLast ? '<span class="workflow-separator"><span class="stg-desktop-only">→</span><span class="stg-mobile-only">&rsaquo;</span></span>' : ''}
       `;
     }).join('');
   }
@@ -285,16 +307,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     const ribbonNode = document.getElementById(`ribbon-step-${id}`);
     if (ribbonNode) ribbonNode.classList.add('active-highlight');
 
-    // Scroll table row into view
-    const rowEl = document.getElementById(`stage-row-${id}`);
-    if (rowEl) {
-      rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      rowEl.style.transition = 'background 0.3s ease';
-      const origBg = rowEl.style.backgroundColor;
-      rowEl.style.backgroundColor = 'rgba(99, 102, 241, 0.18)';
+    const isMobile = typeof window !== 'undefined' && window.innerWidth <= 768;
+    const targetEl = isMobile
+      ? document.getElementById(`stage-mcard-${id}`)
+      : document.getElementById(`stage-row-${id}`);
+    if (targetEl) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      targetEl.style.transition = 'background-color 0.3s ease, box-shadow 0.3s ease';
+      const origBg = targetEl.style.backgroundColor;
+      targetEl.style.backgroundColor = 'rgba(99, 102, 241, 0.14)';
       setTimeout(() => {
-        rowEl.style.backgroundColor = origBg;
-      }, 2000);
+        targetEl.style.backgroundColor = origBg;
+      }, 1800);
     }
   };
 
@@ -336,10 +360,142 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  function escapeStageHtml(val) {
+    return String(val ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
   function renderViews() {
     const filtered = getFilteredStages();
+    if (stgMobileFilterToggleBtn) {
+      const hasActiveFilter =
+        (stageFilterStaff?.value && stageFilterStaff.value !== 'ALL') ||
+        (stageFilterStatus?.value && stageFilterStatus.value !== 'ALL');
+      stgMobileFilterToggleBtn.classList.toggle('has-active', Boolean(hasActiveFilter));
+    }
     renderStageTable(filtered);
+    renderMobileStageCards(filtered);
   }
+
+  function renderMobileStageCards(stages) {
+    if (stgMobileCountLine) {
+      const count = stages ? stages.length : 0;
+      const label = count === 1 ? 'Production Stage Found' : 'Production Stages Found';
+      stgMobileCountLine.innerHTML = `<strong>${count}</strong> ${label}`;
+    }
+    if (!stageMobileCards) return;
+
+    if (!stages || stages.length === 0) {
+      stageMobileCards.innerHTML = '<div class="stg-mobile-state-card">No production stages match your current filter.</div>';
+      return;
+    }
+
+    const avatarColors = ['#0ea5e9', '#10b981', '#8b5cf6', '#f59e0b', '#ec4899'];
+    stageMobileCards.innerHTML = stages.map((stg, idx) => {
+      const stageKey = (stg.stageKey || '').toUpperCase();
+      const stageWorkers = (allEmployees || []).filter(e => (e.stage || '').toUpperCase() === stageKey);
+      const isActive = stg.isActive !== false;
+      const seqLabel = `#${String(stg.seqOrder || (idx + 1)).padStart(2, '0')}`;
+      const accentColor = stg.color || '#6366f1';
+      const iconBg = stg.bgColor || hexToRgba(accentColor, 0.14);
+      const visibleWorkers = stageWorkers.slice(0, 2);
+      const namesText = stageWorkers.length > 0
+        ? stageWorkers.slice(0, 2).map(w => w.fullName).join(', ') + (stageWorkers.length > 2 ? ` +${stageWorkers.length - 2}` : '')
+        : 'No staff assigned';
+
+      return `
+        <div class="stg-mobile-card" id="stage-mcard-${stg.id}">
+          <div class="stg-mcard-top">
+            <div class="stg-mcard-left">
+              <span class="stg-mcard-seq">${seqLabel}</span>
+              <div class="stg-mcard-icon" style="background:${iconBg}; color:${accentColor}; border:1px solid ${accentColor}30;">
+                ${getStageIconSvg(stg.stageKey || stg.title)}
+              </div>
+              <div class="stg-mcard-info">
+                <div class="stg-mcard-title" onclick="window.openEditStageModal(${stg.id})">${escapeStageHtml(stg.title)}</div>
+                <div class="stg-mcard-desc">${escapeStageHtml(stg.description || 'Production floor manufacturing step')}</div>
+              </div>
+            </div>
+
+            <div class="stg-mcard-right">
+              <span class="stg-status-pill ${isActive ? 'stg-status-pill--active' : 'stg-status-pill--inactive'}">
+                <span class="stg-status-dot" aria-hidden="true"></span>
+                <span>${isActive ? 'Active' : 'Inactive'}</span>
+              </span>
+              <div class="stg-mcard-menu-wrap">
+                <button type="button" class="stg-mcard-dots-btn" aria-label="More actions for ${escapeStageHtml(stg.title)}" onclick="window.toggleStageCardMenu(this, event)">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                    <circle cx="12" cy="5" r="2"></circle>
+                    <circle cx="12" cy="12" r="2"></circle>
+                    <circle cx="12" cy="19" r="2"></circle>
+                  </svg>
+                </button>
+                <div class="stg-mcard-menu hidden">
+                  <button type="button" class="stg-mcard-menu-item" onclick="window.openEditStageModal(${stg.id})">Edit Stage</button>
+                  <button type="button" class="stg-mcard-menu-item" onclick="window.openStageWorkersModal(${stg.id})">View Staff (${stageWorkers.length})</button>
+                  <button type="button" class="stg-mcard-menu-item" onclick="document.getElementById('overallEditBtn')?.click()">Reorder Sequence</button>
+                  <button type="button" class="stg-mcard-menu-item stg-mcard-menu-item--danger" onclick="window.deleteStageDirectly(${stg.id})">Delete Stage</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stg-mcard-bottom">
+            <div class="stg-mcard-staff-row" onclick="window.openStageWorkersModal(${stg.id})" title="View assigned workers">
+              <span class="stg-mcard-staff-pill">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+                <span>${stageWorkers.length} Staff</span>
+              </span>
+              ${visibleWorkers.length > 0 ? `
+                <div class="stg-mcard-avatars">
+                  ${visibleWorkers.map((w, wIdx) => {
+                    const initials = (w.fullName || 'W').split(' ').map(p => p[0]).join('').substring(0, 2).toUpperCase();
+                    return `<span class="stg-mcard-avatar-bubble" style="background:${avatarColors[wIdx % avatarColors.length]};">${escapeStageHtml(initials)}</span>`;
+                  }).join('')}
+                </div>
+              ` : ''}
+              <span class="stg-mcard-staff-names">${escapeStageHtml(namesText)}</span>
+            </div>
+
+            <div class="stg-mcard-actions">
+              <button type="button" class="stg-mcard-btn" onclick="window.openEditStageModal(${stg.id})">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 20h9"></path>
+                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                </svg>
+                <span>Edit</span>
+              </button>
+              <button type="button" class="stg-mcard-btn stg-mcard-btn--danger" onclick="window.deleteStageDirectly(${stg.id})">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="3 6 5 6 21 6"></polyline>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                </svg>
+                <span>Delete</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.toggleStageCardMenu = (btn, event) => {
+    event?.stopPropagation();
+    const wrap = btn?.closest('.stg-mcard-menu-wrap');
+    const menu = wrap?.querySelector('.stg-mcard-menu');
+    const wasHidden = menu ? menu.classList.contains('hidden') : true;
+    document.querySelectorAll('.stg-mcard-menu').forEach(m => m.classList.add('hidden'));
+    if (menu && wasHidden) menu.classList.remove('hidden');
+  };
 
   // ── Table View ────────────────────────────────────────────────────────────
 
@@ -485,7 +641,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                   </div>
                   <div>
                     <div style="font-weight:600; font-size:14px; color:var(--text-primary);">${w.fullName}</div>
-                    <div style="font-size:12px; color:var(--text-muted); display:flex; align-items:center; gap:8px;">
+                    <div style="font-size:12px; color:var(--text-muted); display:flex; align-items:center; flex-wrap:wrap; gap:6px 8px;">
                       <span style="font-family:monospace;">${w.employeeCode}</span>
                       <span>•</span>
                       <span>📱 ${w.mobileNumber || 'No mobile'}</span>
@@ -566,22 +722,65 @@ document.addEventListener('DOMContentLoaded', async () => {
     editingStageId = null;
   }
 
-  if (deleteStageBtn) {
-    deleteStageBtn.addEventListener('click', async () => {
-      if (!editingStageId) return;
-      if (!confirm('Are you sure you want to deactivate/delete this production stage?')) return;
+  function getStageImpactCounts(stg) {
+    const stageKey = (stg?.stageKey || '').toUpperCase();
+    const titleKey = (stg?.title || '').toUpperCase();
+    const assignedEmployees = (allEmployees || []).filter(e => {
+      const empStage = (e.stage || '').toUpperCase();
+      return empStage === stageKey || (titleKey && empStage === titleKey);
+    });
+    const activeOrders = (allOrders || []).filter(o => {
+      const rawStatus = String(o.status || o.currentStage || '').toUpperCase();
+      if (!rawStatus || rawStatus === 'CANCELLED' || rawStatus === 'COMPLETED' || rawStatus === 'DELIVERED') {
+        return false;
+      }
+      return rawStatus === stageKey || (titleKey && rawStatus === titleKey);
+    });
+    return { assignedEmployees, activeOrders };
+  }
 
-      Utils.setLoading(deleteStageBtn, true, 'Deleting...');
+  function confirmAndDeleteStage(stg, { closeEditModal = false, loadingBtn = null } = {}) {
+    if (!stg) return;
+    const { assignedEmployees, activeOrders } = getStageImpactCounts(stg);
+    const hasImpact = activeOrders.length > 0 || assignedEmployees.length > 0;
+    const impactSummary = [];
+    if (activeOrders.length > 0) impactSummary.push(`${activeOrders.length} active order(s)`);
+    if (assignedEmployees.length > 0) impactSummary.push(`${assignedEmployees.length} assigned employee(s)`);
+
+    const message = hasImpact
+      ? `Stage "${stg.title}" currently has ${impactSummary.join(' and ')}. Deleting/deactivating it may affect active workflow routing and staff assignments. Do you still want to proceed?`
+      : `Are you sure you want to deactivate/delete stage "${stg.title}"?`;
+
+    const executeDelete = async () => {
+      if (loadingBtn) Utils.setLoading(loadingBtn, true, 'Deleting...');
       try {
-        await Api.del(`${API.PRODUCTION_STAGES}/${editingStageId}`);
-        Toast.success('Production stage deactivated successfully');
-        closeStageModal();
+        await Api.del(`${API.PRODUCTION_STAGES}/${stg.id}`);
+        Toast.success(`Stage "${stg.title}" deactivated successfully`);
+        if (closeEditModal) closeStageModal();
         await loadData();
       } catch (err) {
         Toast.error(err.message || 'Failed to delete stage');
       } finally {
-        Utils.setLoading(deleteStageBtn, false);
+        if (loadingBtn) Utils.setLoading(loadingBtn, false);
       }
+    };
+
+    if (typeof Modal !== 'undefined' && typeof Modal.confirm === 'function') {
+      Modal.confirm(message, executeDelete, {
+        title: hasImpact ? 'Stage In Use — Confirm Delete' : 'Delete Production Stage',
+        confirmText: hasImpact ? 'Proceed & Delete' : 'Delete',
+        danger: true
+      });
+    } else if (confirm(message)) {
+      executeDelete();
+    }
+  }
+
+  if (deleteStageBtn) {
+    deleteStageBtn.addEventListener('click', () => {
+      if (!editingStageId) return;
+      const stg = stagesList.find(s => s.id === editingStageId);
+      confirmAndDeleteStage(stg, { closeEditModal: true, loadingBtn: deleteStageBtn });
     });
   }
 
@@ -639,19 +838,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
-  window.deleteStageDirectly = async (id) => {
+  window.deleteStageDirectly = (id) => {
     const stg = stagesList.find(s => s.id === id);
     if (!stg) return;
-
-    if (!confirm(`Are you sure you want to deactivate/delete stage "${stg.title}"?`)) return;
-
-    try {
-      await Api.del(`${API.PRODUCTION_STAGES}/${id}`);
-      Toast.success(`Stage "${stg.title}" deactivated successfully`);
-      await loadData();
-    } catch (err) {
-      Toast.error(err.message || 'Failed to delete stage');
-    }
+    confirmAndDeleteStage(stg);
   };
 
   // ── Reorder Sequence Modal ────────────────────────────────────────────────
@@ -666,11 +856,87 @@ document.addEventListener('DOMContentLoaded', async () => {
     reorderModalBackdrop.classList.add('hidden');
   }
 
+  function syncReorderSequencesFromDom() {
+    if (!reorderStageList) return;
+    const rows = Array.from(reorderStageList.querySelectorAll('.reorder-item'));
+    const byId = new Map(tempReorderList.map(s => [String(s.id), s]));
+    const nextList = [];
+    rows.forEach((row, idx) => {
+      const id = row.getAttribute('data-stage-id');
+      const stg = byId.get(id);
+      if (stg) nextList.push(stg);
+      const seqEl = row.querySelector('.reorder-item-seq');
+      if (seqEl) seqEl.textContent = `#${String(idx + 1).padStart(2, '0')}`;
+    });
+    if (nextList.length === tempReorderList.length) {
+      tempReorderList = nextList;
+    }
+  }
+
+  let pointerDragBound = false;
+  function ensureReorderPointerBinding() {
+    if (!reorderStageList || pointerDragBound) return;
+    pointerDragBound = true;
+
+    let activeRow = null;
+    let activePointerId = null;
+
+    reorderStageList.addEventListener('pointerdown', (e) => {
+      const handle = e.target.closest('.reorder-drag-handle');
+      if (!handle) return;
+      const row = handle.closest('.reorder-item');
+      if (!row) return;
+      if (e.pointerType === 'mouse') return; // Desktop mouse uses HTML5 drag-and-drop
+
+      activeRow = row;
+      activePointerId = e.pointerId;
+      activeRow.classList.add('touch-dragging');
+      try { handle.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    });
+
+    reorderStageList.addEventListener('pointermove', (e) => {
+      if (!activeRow || e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      const siblings = Array.from(reorderStageList.querySelectorAll('.reorder-item')).filter(r => r !== activeRow);
+      const y = e.clientY;
+      let targetBefore = null;
+      for (const sib of siblings) {
+        const rect = sib.getBoundingClientRect();
+        if (y < rect.top + rect.height / 2) {
+          targetBefore = sib;
+          break;
+        }
+      }
+      if (targetBefore) {
+        if (activeRow.nextElementSibling !== targetBefore) {
+          reorderStageList.insertBefore(activeRow, targetBefore);
+          syncReorderSequencesFromDom();
+        }
+      } else if (reorderStageList.lastElementChild !== activeRow) {
+        reorderStageList.appendChild(activeRow);
+        syncReorderSequencesFromDom();
+      }
+    });
+
+    const finishPointerDrag = (e) => {
+      if (!activeRow || (e && e.pointerId !== activePointerId)) return;
+      activeRow.classList.remove('touch-dragging');
+      syncReorderSequencesFromDom();
+      activeRow = null;
+      activePointerId = null;
+      renderReorderList();
+    };
+
+    reorderStageList.addEventListener('pointerup', finishPointerDrag);
+    reorderStageList.addEventListener('pointercancel', finishPointerDrag);
+  }
+
   function renderReorderList() {
     if (!reorderStageList) return;
+    ensureReorderPointerBinding();
 
     reorderStageList.innerHTML = tempReorderList.map((stg, idx) => `
-      <div class="reorder-item" draggable="true" 
+      <div class="reorder-item" data-stage-id="${stg.id}" draggable="true"
            ondragstart="window.handleReorderDragStart(event, ${idx})"
            ondragover="window.handleReorderDragOver(event)"
            ondragleave="window.handleReorderDragLeave(event)"
@@ -679,14 +945,14 @@ document.addEventListener('DOMContentLoaded', async () => {
            style="cursor:grab;">
 
         <div style="display:flex; align-items:center; gap:12px; flex:1; min-width:0;">
-          <span style="font-size:16px; color:var(--text-muted); cursor:grab;" title="Drag to reorder sequence">⣿</span>
+          <span class="reorder-drag-handle" style="font-size:16px; color:var(--text-muted); cursor:grab; padding:4px;" title="Drag to reorder sequence">⣿</span>
           <span class="reorder-item-seq">#${String(idx + 1).padStart(2, '0')}</span>
           <div style="width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; background:${stg.bgColor || hexToRgba(stg.color, 0.15)}; color:${stg.color || '#818cf8'}; flex-shrink:0;">
             ${getStageIconSvg(stg.stageKey || stg.title)}
           </div>
           <div style="flex:1; min-width:0;">
-            <div class="reorder-item-title">${stg.title}</div>
-            <div style="font-size:11px; color:var(--text-muted); font-family:monospace;">${stg.stageKey}</div>
+            <div class="reorder-item-title">${escapeStageHtml(stg.title)}</div>
+            <div style="font-size:11px; color:var(--text-muted); font-family:monospace;">${escapeStageHtml(stg.stageKey)}</div>
           </div>
         </div>
 

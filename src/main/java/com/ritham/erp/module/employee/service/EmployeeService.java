@@ -19,6 +19,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -32,13 +33,61 @@ public class EmployeeService {
     private final EmployeeMapper employeeMapper;
     private final PasswordEncoder passwordEncoder;
 
+    private com.ritham.erp.security.PasswordVaultService passwordVaultService;
+    private UserCredentialService userCredentialService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPasswordVaultService(com.ritham.erp.security.PasswordVaultService passwordVaultService) {
+        this.passwordVaultService = passwordVaultService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setUserCredentialService(UserCredentialService userCredentialService) {
+        this.userCredentialService = userCredentialService;
+    }
+
+    private String encryptForVault(String rawPassword) {
+        return passwordVaultService != null ? passwordVaultService.encrypt(rawPassword) : null;
+    }
+
+    private EmployeeResponse mapWithCredential(Employee employee) {
+        com.ritham.erp.module.employee.entity.UserCredential uc = userCredentialService != null && employee != null && employee.getId() != null
+                ? userCredentialService.findByEmployeeId(employee.getId()).orElse(null)
+                : null;
+        return employeeMapper.toResponse(employee, uc);
+    }
+
     @Transactional(readOnly = true)
     public PageResponse<EmployeeResponse> getEmployees(String search, Pageable pageable) {
+        return getEmployees(search, false, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<EmployeeResponse> getEmployees(String search, boolean dashboardOnly, Pageable pageable) {
         Long branchId = com.ritham.erp.security.BranchContext.getBranchId();
         String q = search != null ? search.trim() : "";
-        Page<Employee> page = employeeRepository.searchAllScoped(branchId, q, pageable);
+        Page<Employee> page;
+        if (dashboardOnly) {
+            boolean includeGlobal = isCurrentCallerAdmin();
+            page = employeeRepository.searchDashboardUsersScoped(branchId, includeGlobal, q, pageable);
+        } else {
+            page = employeeRepository.searchAllScoped(branchId, q, pageable);
+        }
 
-        Page<EmployeeResponse> dtoPage = page.map(employeeMapper::toResponse);
+        final java.util.Map<Long, com.ritham.erp.module.employee.entity.UserCredential> credMap;
+        if (userCredentialService != null && !page.isEmpty()) {
+            List<Long> ids = new ArrayList<>();
+            for (Employee e : page.getContent()) {
+                if (e != null && e.getId() != null) {
+                    ids.add(e.getId());
+                }
+            }
+            credMap = userCredentialService.findMapByEmployeeIds(ids);
+        } else {
+            credMap = java.util.Collections.emptyMap();
+        }
+
+        Page<EmployeeResponse> dtoPage = page.map(e -> employeeMapper.toResponse(e, credMap.get(e.getId())));
         return PageResponse.of(dtoPage);
     }
 
@@ -49,7 +98,10 @@ public class EmployeeService {
 
         verifyEmployeeBranchAccess(employee);
 
-        return employeeMapper.toResponse(employee);
+        com.ritham.erp.module.employee.entity.UserCredential uc = userCredentialService != null
+                ? userCredentialService.findByEmployeeId(employee.getId()).orElse(null)
+                : null;
+        return employeeMapper.toResponse(employee, uc);
     }
 
     @Transactional
@@ -80,13 +132,22 @@ public class EmployeeService {
         }
 
         // Branch assignment
+        String assignedRoleName = role != null && role.getName() != null ? role.getName() : "";
+        boolean isSystemAdminRole = RoleConstants.ADMIN.equalsIgnoreCase(assignedRoleName)
+                || "ADMIN".equalsIgnoreCase(assignedRoleName);
         Long branchId = request.getBranchId() != null ? request.getBranchId() : com.ritham.erp.security.BranchContext.getBranchId();
         com.ritham.erp.module.branch.entity.Branch branch = null;
-        if (branchId != null) {
-            branch = branchRepository.findById(branchId).orElse(null);
-        } else {
-            // Default to Branch 1 if not specified
-            branch = branchRepository.findById(1L).orElse(null);
+        if (request.getBranchId() != null) {
+            branch = branchRepository.findById(request.getBranchId()).orElse(null);
+        } else if (!isSystemAdminRole) {
+            if (branchId != null) {
+                branch = branchRepository.findById(branchId).orElse(null);
+            } else {
+                // Default to Branch 1 or the first active branch when non-admin is created in global context
+                branch = branchRepository.findById(1L)
+                        .or(() -> branchRepository.findByIsActiveTrueOrderByCreatedAtAsc().stream().findFirst())
+                        .orElse(null);
+            }
         }
 
         String employeeCode = generateEmployeeCode();
@@ -97,6 +158,7 @@ public class EmployeeService {
                 .mobileNumber(request.getMobileNumber().trim())
                 .email(request.getEmail() != null ? request.getEmail().trim() : null)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .encryptedPassword(encryptForVault(request.getPassword()))
                 .role(role)
                 .department(dept)
                 .branch(branch)
@@ -107,6 +169,10 @@ public class EmployeeService {
                 .build();
 
         Employee saved = employeeRepository.save(employee);
+        if (userCredentialService != null) {
+            userCredentialService.recordInitialCredential(saved, request.getPassword());
+            return employeeMapper.toResponse(saved, userCredentialService.findByEmployeeId(saved.getId()).orElse(null));
+        }
         return employeeMapper.toResponse(saved);
     }
 
@@ -154,7 +220,7 @@ public class EmployeeService {
         }
 
         Employee saved = employeeRepository.save(employee);
-        return employeeMapper.toResponse(saved);
+        return mapWithCredential(saved);
     }
 
     @Transactional
@@ -164,8 +230,83 @@ public class EmployeeService {
 
         verifyEmployeeBranchAccess(employee);
 
-        employee.setPasswordHash(passwordEncoder.encode(request.getPassword().trim()));
-        employeeRepository.save(employee);
+        String trimmedPassword = request.getPassword().trim();
+        employee.setPasswordHash(passwordEncoder.encode(trimmedPassword));
+        employee.setEncryptedPassword(encryptForVault(trimmedPassword));
+        Employee saved = employeeRepository.save(employee);
+        if (userCredentialService != null) {
+            userCredentialService.recordPasswordChange(saved, trimmedPassword);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public PasswordRevealResponse revealOldPassword(Long id) {
+        if (!isCurrentCallerAdmin()) {
+            throw new AppException(ErrorCode.ACCESS_DENIED);
+        }
+
+        Employee employee = employeeRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
+
+        if (userCredentialService != null) {
+            return userCredentialService.buildRevealResponse(employee);
+        }
+
+        String decrypted = (passwordVaultService != null && employee.getEncryptedPassword() != null)
+                ? passwordVaultService.decrypt(employee.getEncryptedPassword())
+                : null;
+
+        return PasswordRevealResponse.builder()
+                .employeeId(employee.getId())
+                .employeeCode(employee.getEmployeeCode())
+                .fullName(employee.getFullName())
+                .username(employee.getUsername())
+                .currentPassword(decrypted)
+                .oldPassword(decrypted)
+                .build();
+    }
+
+    @Transactional
+    public EmployeeResponse updateAccountCredentials(Long id, UpdateAccountCredentialsRequest request) {
+        Employee employee = employeeRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.EMPLOYEE_NOT_FOUND));
+
+        verifyEmployeeBranchAccess(employee);
+
+        String newUsername = request.getUsername() != null ? request.getUsername().trim() : "";
+        if (newUsername.length() < 3 || newUsername.length() > 50 || !newUsername.matches("^[A-Za-z0-9._-]+$")) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "Username must be 3 to 50 characters and contain only letters, digits, dots, underscores, or hyphens");
+        }
+
+        employeeRepository.findByUsernameIgnoreCase(newUsername)
+                .filter(existing -> !existing.getId().equals(employee.getId()))
+                .ifPresent(existing -> {
+                    throw new AppException(ErrorCode.EMPLOYEE_USERNAME_TAKEN);
+                });
+
+        employee.setUsername(newUsername);
+
+        String updatedPlainPassword = null;
+        if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            String trimmedPassword = request.getPassword().trim();
+            if (trimmedPassword.length() < 6 || trimmedPassword.length() > 100) {
+                throw new AppException(ErrorCode.VALIDATION_FAILED, "Password must be between 6 and 100 characters");
+            }
+            updatedPlainPassword = trimmedPassword;
+            employee.setPasswordHash(passwordEncoder.encode(trimmedPassword));
+            employee.setEncryptedPassword(encryptForVault(trimmedPassword));
+        }
+
+        Employee saved = employeeRepository.save(employee);
+        if (userCredentialService != null) {
+            if (updatedPlainPassword != null) {
+                userCredentialService.recordPasswordChange(saved, updatedPlainPassword);
+            } else {
+                userCredentialService.syncUsername(saved);
+            }
+        }
+        return mapWithCredential(saved);
     }
 
     @Transactional
@@ -181,7 +322,7 @@ public class EmployeeService {
 
         employee.setIsActive(!employee.getIsActive());
         Employee saved = employeeRepository.save(employee);
-        return employeeMapper.toResponse(saved);
+        return mapWithCredential(saved);
     }
 
     @Transactional

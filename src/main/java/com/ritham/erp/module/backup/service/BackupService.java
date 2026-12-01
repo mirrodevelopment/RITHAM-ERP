@@ -34,6 +34,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -54,6 +55,9 @@ public class BackupService {
 
     @Value("${app.backup.schedule-script-path:d:/ritham-erp/scripts/backup/setup-task-scheduler.ps1}")
     private String scheduleScriptPath = "d:/ritham-erp/scripts/backup/setup-task-scheduler.ps1";
+
+    @Value("${app.backup.picker-script-path:d:/ritham-erp/scripts/backup/pick-backup-folder.ps1}")
+    private String folderPickerScriptPath = "d:/ritham-erp/scripts/backup/pick-backup-folder.ps1";
 
     @Value("${app.backup.pg-bin-dir:C:/Program Files/PostgreSQL/17/bin}")
     private String pgBinDir = "C:/Program Files/PostgreSQL/17/bin";
@@ -102,6 +106,7 @@ public class BackupService {
     private volatile String lastKnownWatchedRoot;
     private volatile String lastAutoBackupMessage;
     private final AtomicBoolean autoBackupRunning = new AtomicBoolean(false);
+    private final AtomicBoolean nativePickerOpen = new AtomicBoolean(false);
 
     @PostConstruct
     void initPersistedBackupRoot() {
@@ -162,6 +167,21 @@ public class BackupService {
             }
         } catch (Exception e) {
             log.warn("Could not load persisted backup root config: {}", e.getMessage());
+        }
+        resolveInstalledPgBinDir();
+    }
+
+    private void resolveInstalledPgBinDir() {
+        if (pgBinDir != null && !pgBinDir.isBlank() && Files.isDirectory(Paths.get(pgBinDir))) {
+            return;
+        }
+        for (int ver : new int[] { 19, 18, 17, 16 }) {
+            Path candidate = Paths.get("C:/Program Files/PostgreSQL/" + ver + "/bin");
+            if (Files.isDirectory(candidate)) {
+                this.pgBinDir = candidate.toString().replace("\\", "/");
+                log.info("Auto-detected PostgreSQL bin directory: {}", this.pgBinDir);
+                return;
+            }
         }
     }
 
@@ -569,6 +589,152 @@ public class BackupService {
         } catch (Exception e) {
             throw new AppException(ErrorCode.VALIDATION_FAILED, "Failed to create folder: " + e.getMessage());
         }
+    }
+
+    /**
+     * Opens the native Windows File Explorer folder picker dialog on the local desktop host
+     * when invoked from a loopback client session, returning {@code supported=false} so remote
+     * or headless clients automatically fall back to the inline directory browser.
+     */
+    public NativeFolderPickerResponse pickNativeSystemFolder(String initialPath, boolean localLoopbackClient) {
+        if (!localLoopbackClient) {
+            return NativeFolderPickerResponse.builder()
+                    .supported(false)
+                    .picked(false)
+                    .cancelled(false)
+                    .message("Native OS picker is only available from the host PC browser; using host folder explorer.")
+                    .build();
+        }
+        String osName = System.getProperty("os.name", "");
+        if (!osName.toLowerCase(Locale.ROOT).contains("win")) {
+            return NativeFolderPickerResponse.builder()
+                    .supported(false)
+                    .picked(false)
+                    .cancelled(false)
+                    .message("Native Windows folder picker requires a Windows host.")
+                    .build();
+        }
+        if (folderPickerScriptPath == null || folderPickerScriptPath.isBlank()
+                || !Files.exists(Paths.get(folderPickerScriptPath))) {
+            return NativeFolderPickerResponse.builder()
+                    .supported(false)
+                    .picked(false)
+                    .cancelled(false)
+                    .message("Folder picker script not found on host.")
+                    .build();
+        }
+
+        if (!nativePickerOpen.compareAndSet(false, true)) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED,
+                    "A Windows folder picker dialog is already open. Select a folder or cancel the open window.");
+        }
+
+        Process process = null;
+        try {
+            List<String> cmd = new ArrayList<>(List.of(
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-STA",
+                    "-WindowStyle", "Hidden",
+                    "-ExecutionPolicy", "Bypass",
+                    "-File", Paths.get(folderPickerScriptPath).toAbsolutePath().toString()
+            ));
+            if (initialPath != null && !initialPath.isBlank()) {
+                cmd.add("-InitialPath");
+                cmd.add(initialPath.trim().replace("/", "\\"));
+            }
+
+            ProcessBuilder pb = new ProcessBuilder(cmd);
+            pb.redirectErrorStream(true);
+            process = pb.start();
+            process.getOutputStream().close();
+
+            StringBuilder output = new StringBuilder();
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (!line.isBlank()) {
+                        output.append(line).append('\n');
+                    }
+                }
+            }
+
+            boolean finished = process.waitFor(90, TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                throw new AppException(ErrorCode.VALIDATION_FAILED,
+                        "Folder picker timed out after 90 seconds without selection.");
+            }
+            if (process.exitValue() != 0) {
+                log.warn("Native folder picker exited {}: {}", process.exitValue(), output);
+                return NativeFolderPickerResponse.builder()
+                        .supported(false)
+                        .picked(false)
+                        .cancelled(false)
+                        .message("Desktop folder picker unavailable; opened host folder list instead.")
+                        .build();
+            }
+
+            return parseNativeFolderPickerOutput(output.toString());
+        } catch (AppException ae) {
+            throw ae;
+        } catch (Exception e) {
+            log.warn("Failed to open native folder picker: {}", e.getMessage());
+            return NativeFolderPickerResponse.builder()
+                    .supported(false)
+                    .picked(false)
+                    .cancelled(false)
+                    .message("Could not open native OS picker; opened host folder list instead.")
+                    .build();
+        } finally {
+            if (process != null && process.isAlive()) {
+                process.destroyForcibly();
+            }
+            nativePickerOpen.set(false);
+        }
+    }
+
+    NativeFolderPickerResponse parseNativeFolderPickerOutput(String rawOutput) {
+        if (rawOutput != null) {
+            String[] lines = rawOutput.split("\\r?\\n");
+            for (int i = lines.length - 1; i >= 0; i--) {
+                String line = lines[i].trim();
+                if (line.startsWith("SELECTED_PATH|")) {
+                    String chosen = line.substring("SELECTED_PATH|".length()).trim();
+                    if (!chosen.isBlank()) {
+                        String normalized = Paths.get(chosen.replace("/", "\\")).toAbsolutePath().normalize().toString();
+                        return NativeFolderPickerResponse.builder()
+                                .supported(true)
+                                .picked(true)
+                                .cancelled(false)
+                                .selectedPath(normalized)
+                                .message("Selected folder: " + normalized)
+                                .build();
+                    }
+                } else if (line.equals("CANCELLED")) {
+                    return NativeFolderPickerResponse.builder()
+                            .supported(true)
+                            .picked(false)
+                            .cancelled(true)
+                            .message("Folder selection cancelled")
+                            .build();
+                } else if (line.startsWith("UNSUPPORTED|")) {
+                    return NativeFolderPickerResponse.builder()
+                            .supported(false)
+                            .picked(false)
+                            .cancelled(false)
+                            .message(line.substring("UNSUPPORTED|".length()).trim())
+                            .build();
+                }
+            }
+        }
+        return NativeFolderPickerResponse.builder()
+                .supported(true)
+                .picked(false)
+                .cancelled(true)
+                .message("No folder selected")
+                .build();
     }
 
     private String validateAndPrepareTargetDirectory(String path) {

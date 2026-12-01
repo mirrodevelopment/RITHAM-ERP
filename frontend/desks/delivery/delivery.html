@@ -22,7 +22,7 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
 </head>
-<body>
+<body class="has-bottom-nav">
 
   <div class="app-layout" id="app">
     <aside class="sidebar" id="sidebar"></aside>
@@ -31,7 +31,7 @@
     <div class="main-wrapper">
       <header class="header" id="header"></header>
 
-      <main class="content">
+      <main class="content" id="content">
         <div class="content-inner">
 
           <!-- ── Page Header ──────────────────────────────────────────── -->
@@ -41,7 +41,7 @@
               <p class="page-subtitle" id="deliveryCountLabel">Loading…</p>
             </div>
             <div class="page-header-right">
-              <button class="btn btn-ghost" id="refreshBtn" title="Refresh">
+              <button class="btn btn-secondary dlv-refresh-btn" id="refreshBtn" title="Refresh">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.51"/>
                 </svg>
@@ -81,17 +81,17 @@
           <!-- ── Tab Switcher ────────────────────────────────────────── -->
           <div class="dlv-tabs" id="dlvTabs">
             <button class="dlv-tab active" data-tab="ready" id="tabReady">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/>
               </svg>
-              Ready to Deliver
+              <span>Ready to Deliver</span>
               <span class="dlv-tab-badge dlv-tab-badge-amber" id="tabReadyBadge">0</span>
             </button>
             <button class="dlv-tab" data-tab="delivered" id="tabDelivered">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/>
               </svg>
-              Completed Orders
+              <span>Completed Orders</span>
               <span class="dlv-tab-badge dlv-tab-badge-green" id="tabDeliveredBadge">0</span>
             </button>
           </div>
@@ -99,13 +99,13 @@
           <!-- ── Table Card ──────────────────────────────────────────── -->
           <div class="dlv-table-card">
             <div class="dlv-table-header">
-              <div>
+              <div class="dlv-table-title-group">
                 <div class="dlv-table-title" id="tableTitle">Ready to Deliver</div>
                 <div class="dlv-table-subtitle" id="tableSubtitle">Orders packaged and awaiting customer dispatch</div>
               </div>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div class="dlv-table-actions">
                 <!-- Export & Delete Action Buttons (Active on Completed Orders tab) -->
-                <div id="dlvArchiveActions" style="display:none;align-items:center;gap:8px;">
+                <div id="dlvArchiveActions" style="display:none;align-items:center;flex-wrap:wrap;gap:8px;">
                   <button class="btn btn-ghost btn-sm" id="btnExportPdf" title="Export Completed Orders to PDF" style="gap:5px;color:#F43F5E;border:1px solid rgba(244,63,94,0.25);background:rgba(244,63,94,0.08);">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
                     PDF
@@ -115,22 +115,57 @@
                     Delete Old (&gt;30d)
                   </button>
                 </div>
+
+                <div class="dlv-search-wrap" style="position:relative;display:flex;align-items:center;">
+                  <svg class="dlv-search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                       style="position:absolute;left:11px;color:var(--text-muted);pointer-events:none;">
+                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                  </svg>
+                  <input
+                    type="search"
+                    id="dlvSearch"
+                    name="dlvOrderFilter"
+                    class="dlv-search-input"
+                    placeholder="Search order#, customer…"
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    data-lpignore="true"
+                    data-form-type="other"
+                  >
+                </div>
+
+                <div class="dlv-filter-wrap" title="Filter by payment status">
+                  <button type="button" class="dlv-filter-btn" id="dlvPayFilterBtn" aria-label="Filter by payment status">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="4" y1="21" x2="4" y2="14"></line>
+                      <line x1="4" y1="10" x2="4" y2="3"></line>
+                      <line x1="12" y1="21" x2="12" y2="12"></line>
+                      <line x1="12" y1="8" x2="12" y2="3"></line>
+                      <line x1="20" y1="21" x2="20" y2="16"></line>
+                      <line x1="20" y1="12" x2="20" y2="3"></line>
+                      <line x1="1" y1="14" x2="7" y2="14"></line>
+                      <line x1="9" y1="8" x2="15" y2="8"></line>
+                      <line x1="17" y1="16" x2="23" y2="16"></line>
+                    </svg>
+                  </button>
+                  <select id="dlvPayFilter" class="dlv-filter-select" aria-label="Filter by payment status">
+                    <option value="ALL">All Payments</option>
+                    <option value="PAID">Paid</option>
+                    <option value="PARTIAL">Partial</option>
+                    <option value="UNPAID">Unpaid</option>
+                  </select>
+                </div>
+
                 <button class="btn btn-excel btn-sm" id="btnExportExcel" title="Export Delivery Orders to Excel (.xlsx)" style="gap:6px;">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M8 13h8"/><path d="M8 17h8"/></svg>
                   Export Excel
                 </button>
-
-                <div style="position:relative;display:flex;align-items:center;">
-                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-                       style="position:absolute;left:10px;color:var(--text-muted);pointer-events:none;">
-                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                  </svg>
-                  <input type="text" id="dlvSearch" class="dlv-search-input" placeholder="Search order or customer…" autocomplete="off">
-                </div>
               </div>
             </div>
 
-            <div style="overflow-x:auto;">
+            <div class="dlv-table-scroll" style="overflow-x:auto;">
               <table class="dlv-table">
                 <thead><tr id="tableHead"></tr></thead>
                 <tbody id="dlvTableBody">
@@ -139,143 +174,213 @@
               </table>
             </div>
 
+            <!-- Mobile Delivery Cards -->
+            <div class="dlv-mobile-cards" id="dlvMobileCards"></div>
+
             <div class="dlv-pagination" id="dlvPagination"></div>
           </div>
 
         </div>
       </main>
     </div>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="mobile-bottom-nav" id="dlvBottomNav" aria-label="Delivery Management Mobile Navigation">
+      <a class="mobile-bnav-item" data-bnav="dashboard" href="../operations-desk/operations-desk.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+          <polyline points="9 22 9 12 15 12 15 22"></polyline>
+        </svg>
+        <span class="mobile-bnav-label">Dashboard</span>
+      </a>
+      <a class="mobile-bnav-item" data-bnav="production" href="../production-desk/production-desk.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3v18h18"></path>
+          <path d="M7 15l4-4 4 3 5-6"></path>
+        </svg>
+        <span class="mobile-bnav-label">Production</span>
+      </a>
+      <a class="mobile-bnav-item" data-bnav="orders" href="../order/order.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+          <path d="M9 12l2 2 4-4"></path>
+        </svg>
+        <span class="mobile-bnav-label">Orders</span>
+      </a>
+      <a class="mobile-bnav-item active" data-bnav="deliveries" href="delivery.html">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="1" y="3" width="15" height="13"></rect>
+          <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+          <circle cx="5.5" cy="18.5" r="2.5"></circle>
+          <circle cx="18.5" cy="18.5" r="2.5"></circle>
+        </svg>
+        <span class="mobile-bnav-label">Deliveries</span>
+      </a>
+      <button type="button" class="mobile-bnav-item" data-bnav="more" aria-label="More navigation menu">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="5" cy="12" r="1.3" fill="currentColor"></circle>
+          <circle cx="12" cy="12" r="1.3" fill="currentColor"></circle>
+          <circle cx="19" cy="12" r="1.3" fill="currentColor"></circle>
+        </svg>
+        <span class="mobile-bnav-label">More</span>
+      </button>
+    </nav>
   </div>
 
-  <!-- ── Delivery Payment Collection Modal ────────────────────────────── -->
+  <!-- ── Delivery Payment Collection Modal (Matches Order Take Popup) ──── -->
   <div class="dlv-modal-backdrop hidden" id="deliveryPayModalBackdrop">
-    <div class="dlv-modal" style="max-width:440px;" role="dialog" aria-modal="true" aria-labelledby="dlvPayTitle">
-      <div class="dlv-modal-head">
-        <div>
-          <h2 class="dlv-modal-title" id="dlvPayTitle">Collect Payment &amp; Deliver</h2>
-          <p class="dlv-modal-sub">
-            Order <strong id="dlvPayOrderNum"></strong>
-          </p>
-        </div>
-        <button class="dlv-modal-close" id="closePayModalBtn" aria-label="Close">&times;</button>
-      </div>
-
-      <div class="dlv-modal-body" style="gap:12px;">
-
-        <!-- Payment summary -->
-        <div class="dlv-pay-summary">
-          <div class="dlv-pay-row">
-            <span class="dlv-pay-label">Total Order Value</span>
-            <span class="dlv-pay-val" id="dlvPayTotal">—</span>
-          </div>
-          <div class="dlv-pay-row">
-            <span class="dlv-pay-label">Already Paid</span>
-            <span class="dlv-pay-val dlv-pay-green" id="dlvPayAlreadyPaid">—</span>
-          </div>
-          <div class="dlv-pay-row dlv-pay-row-balance">
-            <span class="dlv-pay-label" style="font-weight:700;">Balance Due</span>
-            <span class="dlv-pay-val dlv-pay-red" id="dlvPayBalance" style="font-size:18px;font-weight:700;">—</span>
+    <div class="erp-flow-modal" style="max-width:580px;" role="dialog" aria-modal="true" aria-labelledby="dlvPayTitle">
+      <div class="erp-flow-head">
+        <div class="erp-flow-title-row">
+          <span class="erp-flow-icon" aria-hidden="true">📦</span>
+          <div>
+            <h2 class="erp-flow-title" id="dlvPayTitle">Collect Payment &amp; Deliver</h2>
+            <p class="erp-flow-subtitle">
+              Order <strong id="dlvPayOrderNum"></strong> &bull; Receiver verification &amp; final settlement
+            </p>
           </div>
         </div>
-
-        <!-- Fully Paid Notice (informative, not blocking) -->
-        <div id="dlvPayNothingDue" style="
-          display:none;align-items:center;gap:8px;
-          padding:10px 14px;
-          background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.25);
-          border-radius:8px;color:#4ADE80;font-size:12px;font-weight:600;">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
-               stroke-linecap="round" stroke-linejoin="round">
-            <path d="M5 12l5 5L20 7"/>
+        <button type="button" class="erp-flow-close" id="closePayModalBtn" aria-label="Close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
           </svg>
-          Order already paid in full — enter amount below only if collecting extra.
-        </div>
+        </button>
+      </div>
 
-        <!-- Receiver Name Field -->
-        <div>
-          <label class="dlv-pay-field-label" for="dlvModalReceiverName">
-            Receiver Name <span style="color:#EF4444;margin-left:2px;">*</span>
-          </label>
-          <input
-            type="text"
-            id="dlvModalReceiverName"
-            class="dlv-pay-input"
-            placeholder="Person receiving the garment…"
-            autocomplete="off"
-            style="font-size:14px;padding:9px 12px;"
-          >
-          <div id="dlvReceiverError" class="dlv-pay-error" style="display:none;color:#EF4444;font-size:12px;margin-top:4px;">Receiver name is required.</div>
-        </div>
+      <div class="erp-flow-body">
 
-        <!-- Discount Field -->
-        <div>
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <label class="dlv-pay-field-label" for="dlvDiscount" style="margin:0;">
-              Discount (₹)
-            </label>
-            <span style="font-size:11px;color:var(--text-muted);">Optional deduction</span>
+        <!-- Section 1: Order & Receiver Details -->
+        <section class="erp-flow-section">
+          <div class="erp-flow-section-head">
+            <div class="erp-flow-section-title">
+              <span class="erp-flow-step">1</span>
+              <span>Order &amp; Receiver Details</span>
+            </div>
+            <span class="erp-flow-pill" id="dlvPaySectionPill">Pending Due: ₹0</span>
           </div>
-          <div class="dlv-pay-input-wrap" style="margin-top:4px;">
-            <span class="dlv-pay-prefix">₹</span>
+
+          <!-- 3-Column Order Payment Summary Tiles -->
+          <div class="erp-flow-summary-grid" id="dlvPaySummaryGrid">
+            <div class="erp-flow-summary-tile">
+              <span class="erp-flow-summary-label">Total Order</span>
+              <span class="erp-flow-summary-val" id="dlvPayTotal">—</span>
+            </div>
+            <div class="erp-flow-summary-tile">
+              <span class="erp-flow-summary-label">Already Paid</span>
+              <span class="erp-flow-summary-val is-paid" id="dlvPayAlreadyPaid">—</span>
+            </div>
+            <div class="erp-flow-summary-tile">
+              <span class="erp-flow-summary-label">After Delivery</span>
+              <span class="erp-flow-summary-val is-due" id="dlvPayBalance">—</span>
+            </div>
+          </div>
+
+          <!-- Fully Paid Notice (informative, not blocking) -->
+          <div id="dlvPayNothingDue" class="erp-flow-notice" style="display:none;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12l5 5L20 7"/>
+            </svg>
+            <span>Order already paid in full — enter amount below only if collecting extra.</span>
+          </div>
+
+          <!-- Receiver Name -->
+          <div class="erp-flow-field">
+            <div class="erp-flow-field-head">
+              <label for="dlvModalReceiverName">Receiver Name <span class="req-star">*</span></label>
+              <span class="erp-flow-field-hint">Person receiving the garment</span>
+            </div>
             <input
-              type="number"
-              id="dlvDiscount"
-              class="dlv-pay-input"
-              placeholder="0.00"
-              min="0"
-              step="1"
+              type="text"
+              id="dlvModalReceiverName"
+              class="erp-flow-input"
+              placeholder="e.g. Customer name or relative / courier"
               autocomplete="off"
-              onwheel="this.blur()"
             >
+            <div id="dlvReceiverError" class="dlv-pay-error" style="display:none;margin-top:0;">Receiver name is required.</div>
           </div>
-        </div>
+        </section>
 
-        <!-- Amount Received Field -->
-        <div id="dlvPayAmountRow">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <label class="dlv-pay-field-label" for="dlvPayAmount" style="margin:0;">
-              Amount Received at Delivery (₹)
-            </label>
-            <span style="font-size:11px;color:var(--text-muted);" id="dlvPayStatusHint">Payment collected</span>
+        <!-- Section 2: Separate Garment Units to Deliver (shown when > 1 unit) -->
+        <section class="erp-flow-section" id="dlvUnitSection" style="display:none;">
+          <div class="erp-flow-section-head">
+            <div class="erp-flow-section-title">
+              <span class="erp-flow-step">2</span>
+              <span>Separate Garments / Units</span>
+            </div>
+            <span class="erp-flow-pill" id="dlvUnitSectionPill">0 / 0 selected</span>
           </div>
-          <div class="dlv-pay-input-wrap" style="margin-top:4px;">
-            <span class="dlv-pay-prefix">₹</span>
-            <input
-              type="number"
-              id="dlvPayAmount"
-              class="dlv-pay-input"
-              placeholder="0.00"
-              min="0"
-              step="1"
-              autocomplete="off"
-              onwheel="this.blur()"
-            >
-          </div>
-          <div id="dlvPayError" class="dlv-pay-error" style="display:none;"></div>
-          <!-- Live Status Feedback -->
-          <div id="dlvLiveFeedback" style="display:none;font-size:12px;padding:6px 10px;border-radius:6px;margin-top:6px;font-weight:600;"></div>
-        </div>
+          <div id="dlvUnitSelectorBody"></div>
+        </section>
 
-        <!-- Payment Mode Select -->
-        <div id="dlvPaymentModeContainer">
-          <label class="dlv-pay-field-label" for="dlvPayMode">
-            Payment Type / Method
-          </label>
-          <select id="dlvPayMode" class="dlv-pay-input" style="font-size:14px;padding:9px 12px;cursor:pointer;">
-            <option value="CASH">💵 Cash</option>
-            <option value="UPI">📱 UPI / QR Code (GPay, PhonePe, Paytm)</option>
-            <option value="CARD">💳 Debit / Credit Card</option>
-            <option value="BANK_TRANSFER">🏦 Net Banking / Bank Transfer</option>
-          </select>
-        </div>
+        <!-- Section 2/3: Settlement & Payment Collection -->
+        <section class="erp-flow-section" id="dlvSettlementSection">
+          <div class="erp-flow-section-head">
+            <div class="erp-flow-section-title">
+              <span class="erp-flow-step" id="dlvSettlementStepBadge">2</span>
+              <span>Settlement &amp; Payment Collection</span>
+            </div>
+            <span class="erp-flow-pill" id="dlvPaySettlementPill">Full Settlement</span>
+          </div>
+
+          <!-- Amount Received Field -->
+          <div class="erp-flow-field" id="dlvPayAmountRow">
+            <div class="erp-flow-field-head">
+              <label for="dlvPayAmount">Amount Received (₹)</label>
+              <span class="erp-flow-field-hint" id="dlvPayStatusHint">At delivery</span>
+            </div>
+            <div class="erp-flow-input-wrap">
+              <span class="erp-flow-input-prefix" aria-hidden="true">₹</span>
+              <input
+                type="number"
+                id="dlvPayAmount"
+                class="erp-flow-input has-prefix"
+                placeholder="0.00"
+                min="0"
+                step="1"
+                autocomplete="off"
+                onwheel="this.blur()"
+              >
+            </div>
+            <div class="erp-flow-chips" id="dlvQuickAmountChips" role="group" aria-label="Quick payment presets">
+              <button type="button" class="erp-flow-chip" data-dlv-amt-mode="zero">₹0 Now</button>
+              <button type="button" class="erp-flow-chip" data-dlv-amt-mode="selected" style="display:none;">Selected</button>
+              <button type="button" class="erp-flow-chip" data-dlv-amt-mode="half">50%</button>
+              <button type="button" class="erp-flow-chip" data-dlv-amt-mode="full">Full Balance</button>
+            </div>
+            <div id="dlvPayError" class="dlv-pay-error" style="display:none;margin-top:0;"></div>
+          </div>
+
+          <!-- Payment Mode Select -->
+          <div class="erp-flow-field" id="dlvPaymentModeContainer">
+            <label for="dlvPayMode">Payment Type / Method</label>
+            <select id="dlvPayMode" class="erp-flow-select">
+              <option value="CASH">💵 Cash</option>
+              <option value="UPI">📱 UPI / QR Code (GPay, PhonePe, Paytm)</option>
+              <option value="CARD">💳 Debit / Credit Card</option>
+              <option value="BANK_TRANSFER">🏦 Net Banking / Bank Transfer</option>
+            </select>
+          </div>
+
+          <!-- Live Calculation Feedback Banner -->
+          <div id="dlvLiveFeedback" class="erp-flow-feedback" style="display:none;"></div>
+        </section>
 
       </div>
 
-      <div class="dlv-modal-footer">
-        <button class="btn btn-ghost" id="dlvPayCancelBtn">Cancel</button>
-        <button class="dlv-deliver-btn" id="dlvPayConfirmBtn" style="padding:9px 20px;font-size:13px;">
-          ✓ Confirm Delivery
-        </button>
+      <div class="erp-flow-footer">
+        <div class="erp-flow-footer-summary" id="dlvPayFooterSummary">
+          <span>Enter receiver name &amp; amount</span>
+        </div>
+        <div class="erp-flow-footer-actions">
+          <button type="button" class="btn btn-ghost" id="dlvPayCancelBtn">Cancel</button>
+          <button type="button" class="erp-flow-confirm-btn" id="dlvPayConfirmBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="20 6 9 17 4 12"/>
+            </svg>
+            <span id="dlvPayConfirmLabel">Confirm Delivery</span>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -316,11 +421,11 @@
       <div class="dlv-modal-body" style="gap:14px;">
         <!-- Stats preview -->
         <div style="background:rgba(239,68,68,0.06);border:1px solid rgba(239,68,68,0.2);border-radius:8px;padding:14px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
             <span style="font-size:13px;color:var(--text-muted);">Orders to be deleted (&gt;30 days old):</span>
             <span style="font-size:15px;font-weight:700;color:#EF4444;" id="archiveToDeleteCount">0</span>
           </div>
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
             <span style="font-size:13px;color:var(--text-muted);">Orders to be kept (last 30 days):</span>
             <span style="font-size:15px;font-weight:700;color:#4ADE80;" id="archiveToKeepCount">0</span>
           </div>
@@ -341,10 +446,14 @@
           <input
             type="password"
             id="archiveAdminPassword"
+            name="archiveVerifySecret"
             class="dlv-pay-input"
             placeholder="Admin Password"
-            style="font-size:14px;padding:10px 14px;border-color:rgba(239,68,68,0.4);"
-            autocomplete="current-password"
+            style="font-size:16px;padding:10px 14px;border-color:rgba(239,68,68,0.4);"
+            autocomplete="new-password"
+            data-lpignore="true"
+            data-form-type="other"
+            readonly
           >
           <div id="archiveError" class="dlv-pay-error" style="display:none;"></div>
         </div>

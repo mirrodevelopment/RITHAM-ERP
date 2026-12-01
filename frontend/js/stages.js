@@ -15,6 +15,7 @@ const StageRegistry = (function() {
    * Fetch active production stages from the database API
    */
   async function init() {
+    if (_initialized && _cachedStages.length > 0) return _cachedStages;
     if (_initPromise) return _initPromise;
 
     _initPromise = (async () => {
@@ -22,11 +23,22 @@ const StageRegistry = (function() {
         if (typeof Api !== 'undefined') {
           const res = await Api.get(`${API.PRODUCTION_STAGES}?activeOnly=true`);
           const list = Array.isArray(res) ? res : (res?.data || []);
-          _cachedStages = Array.isArray(list) ? list.sort((a, b) => (a.seqOrder || a.displayOrder || 0) - (b.seqOrder || b.displayOrder || 0)) : [];
-          _initialized = true;
+          const sorted = Array.isArray(list)
+            ? list.sort((a, b) => (a.seqOrder || a.displayOrder || 0) - (b.seqOrder || b.displayOrder || 0))
+            : [];
+          if (sorted.length > 0) {
+            _cachedStages = sorted;
+            _initialized = true;
+          }
         }
       } catch (err) {
-        _cachedStages = [];
+        if (!_cachedStages.length) {
+          _cachedStages = [];
+        }
+      } finally {
+        if (!_initialized || !_cachedStages.length) {
+          _initPromise = null;
+        }
       }
       return _cachedStages;
     })();

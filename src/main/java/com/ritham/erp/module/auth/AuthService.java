@@ -41,11 +41,80 @@ public class AuthService {
     private final AppProperties            appProperties;
     private final LoginRateLimiter         loginRateLimiter;
 
+    private com.ritham.erp.security.PasswordVaultService passwordVaultService;
+    private com.ritham.erp.module.employee.service.UserCredentialService userCredentialService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setPasswordVaultService(com.ritham.erp.security.PasswordVaultService passwordVaultService) {
+        this.passwordVaultService = passwordVaultService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setUserCredentialService(com.ritham.erp.module.employee.service.UserCredentialService userCredentialService) {
+        this.userCredentialService = userCredentialService;
+    }
+
     // ── Login ─────────────────────────────────────────────────────────────────
 
     @Transactional
     public LoginResponse login(LoginRequest request) {
         return login(request, AppConstants.DEFAULT_CLIENT_IP);
+    }
+
+    /**
+     * Returns DB-backed Quick Login metadata when explicitly enabled (local dev only).
+     * Returns disabled/empty in production environments and never includes passwords.
+     */
+    @Transactional(readOnly = true)
+    public com.ritham.erp.module.auth.dto.QuickLoginConfigResponse getQuickLoginConfig() {
+        boolean enabled = appProperties != null
+                && appProperties.getQuickLogin() != null
+                && appProperties.getQuickLogin().isEnabled();
+        if (!enabled || userCredentialService == null) {
+            return com.ritham.erp.module.auth.dto.QuickLoginConfigResponse.builder()
+                    .enabled(false)
+                    .accounts(java.util.List.of())
+                    .build();
+        }
+        return com.ritham.erp.module.auth.dto.QuickLoginConfigResponse.builder()
+                .enabled(true)
+                .accounts(userCredentialService.getActiveQuickLoginAccounts())
+                .build();
+    }
+
+    /**
+     * Authenticates a DB-configured quick-login account when Quick Login is enabled (dev only).
+     */
+    @Transactional
+    public LoginResponse quickLogin(com.ritham.erp.module.auth.dto.QuickLoginRequest request, String clientIp) {
+        boolean enabled = appProperties != null
+                && appProperties.getQuickLogin() != null
+                && appProperties.getQuickLogin().isEnabled();
+        if (!enabled || userCredentialService == null) {
+            throw new AppException(ErrorCode.OPERATION_NOT_ALLOWED, "Quick login is disabled in this environment");
+        }
+        if (request == null || (request.getEmployeeId() == null && (request.getUsername() == null || request.getUsername().isBlank()))) {
+            throw new AppException(ErrorCode.VALIDATION_FAILED, "Quick login account identifier is required");
+        }
+
+        com.ritham.erp.module.employee.entity.UserCredential uc = userCredentialService
+                .findQuickLoginTarget(request.getEmployeeId(), request.getUsername())
+                .orElseThrow(() -> new AppException(ErrorCode.ACCESS_DENIED, "Account is not enabled for quick login"));
+
+        String storedPlainPassword = userCredentialService.decryptPassword(uc);
+        if (storedPlainPassword == null || storedPlainPassword.isBlank()) {
+            throw new AppException(ErrorCode.INVALID_CREDENTIALS);
+        }
+
+        Employee emp = uc.getEmployee();
+        String loginIdentifier = (emp.getUsername() != null && !emp.getUsername().isBlank())
+                ? emp.getUsername()
+                : emp.getMobileNumber();
+
+        LoginRequest authReq = new LoginRequest();
+        authReq.setUsername(loginIdentifier);
+        authReq.setPassword(storedPlainPassword);
+        return login(authReq, clientIp);
     }
 
     @Transactional
@@ -73,6 +142,16 @@ public class AuthService {
 
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         Employee employee = userDetails.getEmployee();
+
+        if (userCredentialService != null) {
+            userCredentialService.captureOnVerifiedLogin(employee, request.getPassword());
+        } else if (passwordVaultService != null
+                && (employee.getEncryptedPassword() == null || employee.getEncryptedPassword().isBlank())
+                && request.getPassword() != null && !request.getPassword().isBlank()) {
+            employee.setEncryptedPassword(passwordVaultService.encrypt(request.getPassword()));
+            employeeRepository.save(employee);
+        }
+
         String userIdentifier = employee.getUsername() != null ? employee.getUsername() : employee.getMobileNumber();
 
         String accessToken  = jwtService.generateAccessToken(userDetails);
@@ -127,6 +206,28 @@ public class AuthService {
     public void logout(Long employeeId) {
         refreshTokenRepository.revokeAllByEmployeeId(employeeId);
         log.info("Employee id={} logged out — all refresh tokens revoked", employeeId);
+    }
+
+    /**
+     * Revokes stale refresh tokens after username/password changes and, when an admin
+     * updates their own account, issues a fresh session so the active UI token remains valid.
+     */
+    @Transactional
+    public LoginResponse refreshSessionAfterCredentialChange(Long employeeId, boolean issueNewSession) {
+        refreshTokenRepository.revokeAllByEmployeeId(employeeId);
+        if (!issueNewSession) {
+            return null;
+        }
+
+        Employee employee = getCurrentEmployee(employeeId);
+        CustomUserDetails userDetails = new CustomUserDetails(employee);
+        String userIdentifier = employee.getUsername() != null ? employee.getUsername() : employee.getMobileNumber();
+
+        String accessToken = jwtService.generateAccessToken(userDetails);
+        String refreshToken = jwtService.generateRefreshToken(userIdentifier);
+        saveRefreshToken(employee, refreshToken);
+
+        return buildLoginResponse(employee, accessToken, refreshToken);
     }
 
     // ── Current user profile ──────────────────────────────────────────────────

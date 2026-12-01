@@ -18,10 +18,35 @@ const Auth = (() => {
    * @param {string} password
    * @returns {Promise<Object>} user profile
    */
+  async function _completeLoginSession(data) {
+    Storage.clearActiveBranch();
+    Storage.saveSession(data);
+    const user = Storage.getUser();
+
+    if (typeof Storage.saveLoginUser === 'function' && user?.username) {
+      Storage.saveLoginUser(user);
+    }
+
+    if (user?.isGlobalAdmin) {
+      try {
+        const branches = await Api.get(`${API.BRANCHES}?activeOnly=true`);
+        Storage.reconcileBranchContext(Array.isArray(branches) ? branches : (branches?.data || []));
+      } catch (_) {
+        // Non-fatal: Header will reconcile branch context once loaded
+      }
+    }
+
+    return Storage.getUser();
+  }
+
   async function login(username, password) {
     const data = await Api.postPublic(API.LOGIN, { username, password });
-    Storage.saveSession(data);
-    return Storage.getUser();
+    return _completeLoginSession(data);
+  }
+
+  async function quickLogin(target) {
+    const data = await Api.postPublic(API.QUICK_LOGIN, target);
+    return _completeLoginSession(data);
   }
 
   // ── Logout ─────────────────────────────────────────────────────────────────
@@ -163,7 +188,7 @@ const Auth = (() => {
   }
 
   return {
-    login, logout,
+    login, quickLogin, logout,
     isAuthenticated, getUser, getRole,
     hasRole, hasAnyRole,
     guard,

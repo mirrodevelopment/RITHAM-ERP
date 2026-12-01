@@ -28,17 +28,20 @@ public class FormDefinitionRegistry {
                 ));
     }
 
+    private static final java.util.Set<String> CHUDI_LAYOUT_ALIASES =
+            java.util.Set.of("CHURIDAR", "FROCK", "HALF_SAREE", "HALF SAREE");
+
     /**
      * Look up the form definition for the given garment type string.
      *
-     * @param garmentType e.g. "BLOUSE", "CHUDI", "CHURIDAR"
+     * @param garmentType e.g. "BLOUSE", "CHUDI", "CHURIDAR", "FROCK", "HALF_SAREE"
      * @return the matching definition, or empty if not registered
      */
     public Optional<MeasurementFormDefinition> find(String garmentType) {
         if (garmentType == null) return Optional.empty();
-        String key = garmentType.toUpperCase();
-        // CHURIDAR is handled by CHUDI definition
-        if ("CHURIDAR".equals(key)) key = "CHUDI";
+        String key = garmentType.trim().toUpperCase();
+        // CHURIDAR, FROCK, and HALF_SAREE reuse CHUDI's 18-field measurement layout definition
+        if (CHUDI_LAYOUT_ALIASES.contains(key)) key = "CHUDI";
         return Optional.ofNullable(byGarmentType.get(key));
     }
 

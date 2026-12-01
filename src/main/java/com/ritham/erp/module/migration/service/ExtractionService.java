@@ -86,6 +86,8 @@ public class ExtractionService {
             Map.entry(Pattern.compile("CHU[RR]?[IL1l][DdD][AI1l][AR]?", Pattern.CASE_INSENSITIVE), "CHURIDAR"),
             Map.entry(Pattern.compile("CHU[DdD][I1l]",                    Pattern.CASE_INSENSITIVE), "CHUDI"),
             Map.entry(Pattern.compile("BLOUSE",                            Pattern.CASE_INSENSITIVE), "BLOUSE"),
+            Map.entry(Pattern.compile("FROCK",                             Pattern.CASE_INSENSITIVE), "FROCK"),
+            Map.entry(Pattern.compile("HALF[\\s_-]?SAREE|HALF[\\s_-]?SARI", Pattern.CASE_INSENSITIVE), "HALF_SAREE"),
             Map.entry(Pattern.compile("SAREE|SARI",                        Pattern.CASE_INSENSITIVE), "SAREE"),
             Map.entry(Pattern.compile("SALWAR",                            Pattern.CASE_INSENSITIVE), "SALWAR"),
             Map.entry(Pattern.compile("LEHENGA",                           Pattern.CASE_INSENSITIVE), "LEHENGA"),
@@ -337,7 +339,8 @@ public class ExtractionService {
             for (OcrService.WordBox wb : wordBoxes) {
                 if (wb.y() <= 0.35) {
                     String u = wb.text().toUpperCase();
-                    if (u.contains("CHUDI") || u.contains("BLOUSE") || u.contains("CHURIDAR") || u.contains(gKey)) {
+                    if (u.contains("CHUDI") || u.contains("BLOUSE") || u.contains("CHURIDAR") || u.contains(gKey)
+                            || ("HALF_SAREE".equals(gKey) && (u.contains("HALF") || u.contains("SAREE") || u.contains("SARI")))) {
                         garmBoxes.add(wb);
                     }
                 }
@@ -891,18 +894,35 @@ public class ExtractionService {
      */
     private static final Pattern TOP_CHUDI_PATTERN = Pattern.compile("(?i)\\b(?:CHU[RR]?[IL1l][DdD][AI1l][AR]?|CHU[DdD][I1l]|CHDDE|CHDD|CHUDHY|CHUDHI|CHUOI|CHUD)\\b");
     private static final Pattern TOP_BLOUSE_PATTERN = Pattern.compile("(?i)\\b(?:BLOUSE|BLOSE|BLOUS|8LOUSE)\\b");
+    private static final Pattern TOP_FROCK_PATTERN = Pattern.compile("(?i)\\b(?:FROCK|FROC|FR0CK)\\b");
+    private static final Pattern TOP_HALF_SAREE_PATTERN = Pattern.compile("(?i)\\b(?:HALF[\\s_-]?SAREE|HALF[\\s_-]?SARI|HALFSAREE)\\b");
 
     private String extractTopCenterGarmentType(String[] lines, List<OcrService.WordBox> wordBoxes) {
         // 1. Check wordBoxes in the top header region (y <= 0.35)
         if (wordBoxes != null && !wordBoxes.isEmpty()) {
+            StringBuilder headerWords = new StringBuilder();
             for (OcrService.WordBox wb : wordBoxes) {
-                if (wb.y() <= 0.35) {
+                if (wb != null && wb.y() <= 0.35 && wb.text() != null) {
+                    if (headerWords.length() > 0) {
+                        headerWords.append(' ');
+                    }
+                    headerWords.append(wb.text());
+                }
+            }
+            if (TOP_HALF_SAREE_PATTERN.matcher(headerWords).find()) {
+                return "HALF_SAREE";
+            }
+            for (OcrService.WordBox wb : wordBoxes) {
+                if (wb != null && wb.y() <= 0.35 && wb.text() != null) {
                     String t = wb.text();
                     if (TOP_BLOUSE_PATTERN.matcher(t).find()) {
                         return "BLOUSE";
                     }
                     if (TOP_CHUDI_PATTERN.matcher(t).find()) {
                         return "CHUDI";
+                    }
+                    if (TOP_FROCK_PATTERN.matcher(t).find()) {
+                        return "FROCK";
                     }
                 }
             }
@@ -914,11 +934,17 @@ public class ExtractionService {
             for (int i = 0; i < maxLines; i++) {
                 String line = lines[i];
                 if (line != null) {
+                    if (TOP_HALF_SAREE_PATTERN.matcher(line).find()) {
+                        return "HALF_SAREE";
+                    }
                     if (TOP_BLOUSE_PATTERN.matcher(line).find()) {
                         return "BLOUSE";
                     }
                     if (TOP_CHUDI_PATTERN.matcher(line).find()) {
                         return "CHUDI";
+                    }
+                    if (TOP_FROCK_PATTERN.matcher(line).find()) {
+                        return "FROCK";
                     }
                 }
             }

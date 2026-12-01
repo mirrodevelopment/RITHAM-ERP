@@ -41,6 +41,9 @@ public class Employee {
     @Column(name = "password_hash", nullable = false, length = 255)
     private String passwordHash;
 
+    @Column(name = "encrypted_password", length = 512)
+    private String encryptedPassword;
+
     @ManyToOne(fetch = FetchType.EAGER)
     @JoinColumn(name = "role_id", nullable = false)
     private Role role;

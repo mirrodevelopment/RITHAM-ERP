@@ -64,6 +64,19 @@ public class CustomerOrder {
     @Builder.Default
     private BigDecimal discountAmount = BigDecimal.ZERO;
 
+    @Column(name = "refund_amount", nullable = false, precision = 12, scale = 2)
+    @Builder.Default
+    private BigDecimal refundAmount = BigDecimal.ZERO;
+
+    @Column(name = "refund_mode", length = 30)
+    private String refundMode;
+
+    @Column(name = "cancel_reason", length = 255)
+    private String cancelReason;
+
+    @Column(name = "cancelled_at")
+    private LocalDateTime cancelledAt;
+
     @Column(name = "assigned_employee_id")
     private Long assignedEmployeeId;
 
@@ -75,6 +88,9 @@ public class CustomerOrder {
 
     @Column(name = "lining", length = 50)
     private String lining;
+
+    @Column(name = "work_type", length = 50)
+    private String workType;
 
     /**
      * Identifies the origin of this order.
@@ -115,6 +131,7 @@ public class CustomerOrder {
         if (advanceAmount == null) advanceAmount = BigDecimal.ZERO;
         if (paidAmount == null)    paidAmount    = BigDecimal.ZERO;
         if (discountAmount == null) discountAmount = BigDecimal.ZERO;
+        if (refundAmount == null)   refundAmount   = BigDecimal.ZERO;
         if (version == null)        version = 0L;
     }
 

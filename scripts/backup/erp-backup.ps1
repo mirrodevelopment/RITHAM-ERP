@@ -89,6 +89,16 @@ if ($TargetLocation -and $TargetLocation.Trim() -ne "") {
     $CONFIG.BackupRoot = $TargetLocation.Trim()
     Write-Host "Target backup location set to: $($CONFIG.BackupRoot)" -ForegroundColor Cyan
 }
+if (-not (Test-Path $CONFIG.PgBinDir)) {
+    foreach ($pgVer in @("19", "18", "17", "16")) {
+        $cand = "C:\Program Files\PostgreSQL\$pgVer\bin"
+        if (Test-Path $cand) { $CONFIG.PgBinDir = $cand; break }
+    }
+}
+if (-not (Get-Service -Name $CONFIG.PgServiceName -ErrorAction SilentlyContinue)) {
+    $detectedSvc = Get-Service -Name "postgresql-x64-*" -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+    if ($detectedSvc) { $CONFIG.PgServiceName = $detectedSvc.Name }
+}
 
 # Derived paths (do not edit)
 $PG_DUMP     = Join-Path $CONFIG.PgBinDir "pg_dump.exe"
@@ -246,7 +256,7 @@ function Test-PostgreSQLService {
 
     # Fallback to pg_ctl if service control was not permitted
     $pgctl = Join-Path $CONFIG.PgBinDir "pg_ctl.exe"
-    $dataDir = "C:\Program Files\PostgreSQL\17\data"
+    $dataDir = Join-Path (Split-Path $CONFIG.PgBinDir -Parent) "data"
     if ((Test-Path $pgctl) -and (Test-Path $dataDir)) {
         try {
             $p = Start-Process -FilePath $pgctl -ArgumentList "-D `"$dataDir`" start" -PassThru -WindowStyle Hidden

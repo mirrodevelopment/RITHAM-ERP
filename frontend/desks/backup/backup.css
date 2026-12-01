@@ -61,6 +61,8 @@
   display: inline-block;
   margin-top: 4px;
   font-weight: 500;
+  word-break: break-word;
+  max-width: 100%;
 }
 
 .location-banner-right {
@@ -74,6 +76,9 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .location-select-label {
@@ -89,14 +94,16 @@
   font-size: 13px !important;
   font-weight: 500 !important;
   height: 36px !important;
-  min-width: 280px;
+  min-width: min(280px, 100%);
+  width: 100%;
+  max-width: 100%;
   border-radius: var(--radius-md, 8px) !important;
 }
 
 /* ── KPI Stat Grid ──────────────────────────────────────────────────────── */
 .backup-stats-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
   gap: var(--space-4, 16px);
   margin-bottom: var(--space-6, 24px);
 }
@@ -286,6 +293,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
   background: var(--bg-surface-2, #161616);
 }
 
@@ -346,6 +355,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   padding: 16px 20px 0;
   background: var(--bg-surface-1, #111111);
@@ -575,7 +585,7 @@
 /* ── Drive Selection Cards in Modal ──────────────────────────────────────── */
 .drive-select-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 12px;
   margin-top: 6px;
 }
@@ -714,6 +724,7 @@
 /* ── Import & Restore Modal Components ─────────────────────────────────────── */
 .import-source-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   background: var(--bg-surface-2, #141414);
   padding: 4px;
@@ -937,6 +948,7 @@
 .folder-browser-create-row {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 8px 10px;
   border-bottom: 1px solid var(--border-subtle, #1f1f1f);
@@ -976,12 +988,41 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 10px 12px;
   margin-bottom: 12px;
   border-radius: 8px;
   background: rgba(37, 99, 235, 0.08);
   border: 1px solid rgba(59, 130, 246, 0.28);
+}
+
+@media (max-width: 768px) {
+  .location-banner-right {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .location-select-wrap {
+    flex: 1 1 100%;
+  }
+
+  .backup-panel-header,
+  .backup-filter-bar {
+    padding: 12px 14px;
+  }
+
+  .backup-filter-bar {
+    padding-bottom: 0;
+  }
+
+  .import-source-tabs > * {
+    flex: 1 1 120px;
+  }
+
+  .upload-dest-banner {
+    align-items: flex-start;
+  }
 }
 
 #locationConfigModal {
@@ -1034,6 +1075,416 @@
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ── Desktop Default for Mobile Cards ───────────────────────────────────── */
+.bkp-mobile-cards {
+  display: none;
+}
+
+/* ── Database & System Backup Mobile UI Alignment (.bkp-page <= 768px) ── */
+@media (max-width: 768px) {
+  .bkp-page .page-header {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .bkp-page .page-title {
+    font-size: 20px;
+    line-height: 1.2;
+  }
+
+  .bkp-page .page-subtitle {
+    font-size: 11.5px;
+    line-height: 1.3;
+    margin-top: 4px;
+  }
+
+  .bkp-page .page-header-right {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.92fr) minmax(0, 1.12fr);
+    gap: 7px !important;
+    width: 100%;
+  }
+
+  .bkp-page #refreshBackupBtn {
+    display: none !important;
+  }
+
+  .bkp-page #openPlaybookBtn,
+  .bkp-page #openImportModalBtn,
+  .bkp-page #runManualBackupBtn {
+    width: 100%;
+    height: 40px;
+    padding: 0 8px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.15;
+    justify-content: center;
+    text-align: center;
+    min-width: 0;
+  }
+
+  .bkp-page #openPlaybookBtn,
+  .bkp-page #openImportModalBtn {
+    background: var(--bg-surface, #ffffff);
+    border: 1px solid var(--border-default, #e2e8f0);
+    color: var(--text-primary);
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  .bkp-page #runManualBackupBtn {
+    background: #1e1b4b;
+    border: 1px solid #1e1b4b;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+
+  [data-theme="dark"] .bkp-page #runManualBackupBtn,
+  [data-theme="midnight"] .bkp-page #runManualBackupBtn {
+    background: var(--brand-primary, #6366f1);
+    border-color: var(--brand-primary, #6366f1);
+  }
+
+  /* Current Backup Repository Banner */
+  .bkp-page .backup-location-banner {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+    align-items: center;
+    gap: 10px;
+    padding: 11px 12px;
+    margin-bottom: 12px;
+    border-radius: 14px;
+  }
+
+  .bkp-page .location-banner-left {
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .bkp-page .location-banner-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: rgba(99, 102, 241, 0.12);
+    border-color: rgba(99, 102, 241, 0.24);
+    color: #4f46e5;
+  }
+
+  .bkp-page .location-banner-icon svg {
+    width: 17px;
+    height: 17px;
+  }
+
+  .bkp-page .location-banner-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .bkp-page .location-banner-path {
+    font-size: 10.5px;
+    padding: 1px 6px;
+    margin-top: 3px;
+  }
+
+  .bkp-page .location-banner-right {
+    width: 100%;
+    gap: 0;
+  }
+
+  .bkp-page #browseFolderBtn,
+  .bkp-page #openLocationConfigBtn {
+    display: none !important;
+  }
+
+  .bkp-page .location-select-label {
+    font-size: 10.5px;
+  }
+
+  .bkp-page .location-dropdown {
+    min-width: 0 !important;
+    height: 34px !important;
+    font-size: 11.5px !important;
+    padding: 0 24px 0 9px !important;
+    border-radius: 9px !important;
+  }
+
+  /* 2x2 KPI Stat Cards */
+  .bkp-page .backup-stats-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .bkp-page .backup-stat-card {
+    padding: 11px 10px;
+    border-radius: 13px;
+    min-width: 0;
+  }
+
+  .bkp-page .backup-stat-header {
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 7px;
+    margin-bottom: 7px;
+  }
+
+  .bkp-page .backup-stat-icon-wrap {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .bkp-page .backup-stat-icon-wrap svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .bkp-page .backup-stat-label {
+    font-size: 9.5px;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+  }
+
+  .bkp-page .backup-stat-value {
+    font-size: 16.5px;
+    font-weight: 800;
+    margin-bottom: 3px;
+    word-break: break-word;
+  }
+
+  .bkp-page .backup-stat-subtext {
+    font-size: 10.5px;
+    line-height: 1.3;
+  }
+
+  .bkp-page #dbEngineFormatText {
+    font-size: 10.5px !important;
+    margin-top: 6px !important;
+    line-height: 1.3;
+  }
+
+  .bkp-page .schedule-controls-box {
+    margin-top: 7px;
+    padding-top: 7px;
+  }
+
+  .bkp-page .schedule-controls-row {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .bkp-page .schedule-toggle-chip {
+    font-size: 10px;
+    gap: 4px;
+    white-space: nowrap;
+  }
+
+  .bkp-page .schedule-time-input {
+    padding: 2px 4px;
+    font-size: 10.5px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .bkp-page #saveScheduleBtn {
+    padding: 3px 8px !important;
+    font-size: 10.5px !important;
+    border-radius: 9999px;
+    background: #0f172a;
+    border-color: #0f172a;
+    color: #ffffff;
+    flex-shrink: 0;
+  }
+
+  [data-theme="dark"] .bkp-page #saveScheduleBtn,
+  [data-theme="midnight"] .bkp-page #saveScheduleBtn {
+    background: var(--brand-primary, #6366f1);
+    border-color: var(--brand-primary, #6366f1);
+  }
+
+  .bkp-page .schedule-target-meta,
+  .bkp-page #retentionStatsBadge {
+    display: none !important;
+  }
+
+  /* Panels, Tabs & Archive Cards */
+  .bkp-page .backup-main-grid {
+    gap: 12px;
+  }
+
+  .bkp-page .backup-panel {
+    margin-bottom: 12px;
+    border-radius: 14px;
+  }
+
+  .bkp-page .backup-panel-header {
+    padding: 11px 13px;
+  }
+
+  .bkp-page .backup-panel-title {
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+
+  .bkp-page .backup-tabs {
+    padding: 8px 12px;
+    gap: 6px;
+    border-bottom: none;
+    background: transparent;
+    scrollbar-width: none;
+  }
+
+  .bkp-page .backup-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .bkp-page .backup-tab-btn {
+    padding: 6px 10px;
+    border-radius: 9999px;
+    border: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-surface, #ffffff);
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+  }
+
+  .bkp-page .backup-tab-btn.active {
+    background: rgba(99, 102, 241, 0.14);
+    border-color: rgba(99, 102, 241, 0.35);
+    color: #4338ca;
+  }
+
+  [data-theme="dark"] .bkp-page .backup-tab-btn.active,
+  [data-theme="midnight"] .bkp-page .backup-tab-btn.active {
+    background: rgba(99, 102, 241, 0.24);
+    color: #c7d2fe;
+  }
+
+  .bkp-page .backup-filter-bar {
+    padding: 0 12px 10px;
+    background: transparent;
+  }
+
+  .bkp-page .backup-search-box {
+    max-width: none;
+  }
+
+  .bkp-page .backup-search-box input {
+    height: 36px;
+    font-size: 12.5px;
+    border-radius: 10px;
+  }
+
+  .bkp-page #tableResultSummary {
+    display: none;
+  }
+
+  .bkp-page .bkp-table-wrapper {
+    display: none;
+  }
+
+  .bkp-page .bkp-mobile-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 0 12px 12px;
+  }
+
+  .bkp-mobile-empty {
+    text-align: center;
+    padding: 24px 12px;
+    color: var(--text-muted);
+  }
+
+  .bkp-mobile-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-surface-2, #f8fafc);
+  }
+
+  .bkp-mcard-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .bkp-mcard-file {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-primary);
+    word-break: break-all;
+  }
+
+  .bkp-mcard-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .bkp-mcard-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding-top: 6px;
+    border-top: 1px solid var(--border-subtle, #e2e8f0);
+  }
+
+  .bkp-mcard-btn {
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border-default, #e2e8f0);
+    background: var(--bg-surface, #ffffff);
+    color: var(--text-primary);
+    font-size: 11px;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+  }
+
+  .bkp-mcard-btn--primary {
+    color: #2563eb;
+    border-color: rgba(59, 130, 246, 0.35);
+    background: rgba(59, 130, 246, 0.08);
+  }
+
+  /* Pre-Flight Diagnostics Compact Rows */
+  .bkp-page .backup-panel-body {
+    padding: 6px 12px 10px !important;
+  }
+
+  .bkp-page .health-item {
+    padding: 8px 0;
+  }
+
+  .bkp-page .health-item-label {
+    font-size: 12px;
+  }
+
+  .bkp-page .health-item .badge {
+    font-size: 10.5px;
+    padding: 3px 9px;
+  }
 }
 
 

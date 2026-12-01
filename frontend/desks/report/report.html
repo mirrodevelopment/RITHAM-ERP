@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="report.css">
 </head>
 
-<body>
+<body class="has-bottom-nav rpt-page">
 
   <div class="app-layout" id="app">
     <aside class="sidebar" id="sidebar"></aside>
@@ -53,7 +53,7 @@
           <!-- ── Analytics Filter Toolbar ──────────────────────────── -->
           <div class="rpt-filter-bar" id="rptFilterBar">
             <div class="rpt-filter-group rpt-presets-group">
-              <span class="rpt-filter-label">Date Filter:</span>
+              <span class="rpt-filter-label rpt-desktop-only">Date Filter:</span>
               <div class="rpt-pills">
                 <button class="rpt-pill active" data-preset="WEEK">Last 7 Days</button>
                 <button class="rpt-pill" data-preset="TODAY">Today</button>
@@ -66,6 +66,21 @@
             </div>
 
             <div class="rpt-filter-row">
+              <!-- Mobile Filter Reset / Icon Button -->
+              <button type="button" class="rpt-mobile-filter-icon-btn" id="rptMobileFilterResetBtn" title="Reset filters" aria-label="Reset filters">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" y1="21" x2="4" y2="14"></line>
+                  <line x1="4" y1="10" x2="4" y2="3"></line>
+                  <line x1="12" y1="21" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12" y2="3"></line>
+                  <line x1="20" y1="21" x2="20" y2="16"></line>
+                  <line x1="20" y1="12" x2="20" y2="3"></line>
+                  <line x1="1" y1="14" x2="7" y2="14"></line>
+                  <line x1="9" y1="8" x2="15" y2="8"></line>
+                  <line x1="17" y1="16" x2="23" y2="16"></line>
+                </svg>
+              </button>
+
               <!-- Custom Date Range Inputs -->
               <div class="rpt-filter-item rpt-date-range-box" id="dateRangeBox" style="display:none;">
                 <label for="startDate">From:</label>
@@ -75,10 +90,10 @@
               </div>
 
               <!-- Stage Filter Dropdown -->
-              <div class="rpt-filter-item">
+              <div class="rpt-filter-item rpt-filter-pill-box">
                 <label for="stageFilter">Stage:</label>
                 <select id="stageFilter" class="rpt-select">
-                  <option value="ALL">All Production Stages</option>
+                  <option value="ALL">All Stages</option>
                   <option value="PENDING">⏳ Pending</option>
                   <option value="PATTERN_MAKING">📐 Pattern Making</option>
                   <option value="FABRIC_CUTTING">✂️ Fabric Cutting</option>
@@ -95,10 +110,10 @@
               </div>
 
               <!-- Payment Status Filter Dropdown -->
-              <div class="rpt-filter-item">
-                <label for="paymentStatusFilter">Payment Status:</label>
+              <div class="rpt-filter-item rpt-filter-pill-box">
+                <label for="paymentStatusFilter">Payment:</label>
                 <select id="paymentStatusFilter" class="rpt-select">
-                  <option value="ALL">All Payment Statuses</option>
+                  <option value="ALL">All Status</option>
                   <option value="PAID">✅ Paid in Full</option>
                   <option value="PARTIAL">🔵 Partial Payment</option>
                   <option value="PENDING">⏳ Unpaid / Pending</option>
@@ -106,10 +121,10 @@
               </div>
 
               <!-- Payment Mode Filter Dropdown -->
-              <div class="rpt-filter-item">
-                <label for="paymentModeFilter">Payment Mode:</label>
+              <div class="rpt-filter-item rpt-filter-pill-box">
+                <label for="paymentModeFilter">Mode:</label>
                 <select id="paymentModeFilter" class="rpt-select">
-                  <option value="ALL">All Payment Modes</option>
+                  <option value="ALL">All Modes</option>
                   <option value="CASH">💵 Cash</option>
                   <option value="UPI">📱 UPI / QR</option>
                   <option value="CARD">💳 Debit / Credit Card</option>
@@ -197,7 +212,7 @@
           </div>
 
           <!-- ── Separate Graphs: Income & Orders Volume ──────────── -->
-          <div class="rpt-mid-row">
+          <div class="rpt-mid-row rpt-charts-row">
 
             <!-- Graph 1: Dedicated Revenue Income Graph (₹) -->
             <div class="rpt-card">
@@ -265,11 +280,19 @@
 
           </div>
 
+          <!-- ── Mobile Breakdown Switcher Tabs (<= 768px) ────────── -->
+          <div class="rpt-mobile-tabs" id="rptMobileTabs" role="tablist" aria-label="Analytics sections">
+            <button type="button" class="rpt-mobile-tab active" data-rpt-tab="stage" role="tab" aria-selected="true">Stage Breakdown</button>
+            <button type="button" class="rpt-mobile-tab" data-rpt-tab="revenue" role="tab" aria-selected="false">Revenue Summary</button>
+            <button type="button" class="rpt-mobile-tab" data-rpt-tab="payment" role="tab" aria-selected="false">Payment Mode</button>
+            <button type="button" class="rpt-mobile-tab" data-rpt-tab="customer" role="tab" aria-selected="false">Top Customers</button>
+          </div>
+
           <!-- ── Middle Row: Order Status + Revenue ──────────────── -->
-          <div class="rpt-mid-row">
+          <div class="rpt-mid-row rpt-tab-row">
 
             <!-- Order Status Breakdown -->
-            <div class="rpt-card">
+            <div class="rpt-card rpt-tab-panel is-tab-active" data-rpt-panel="stage">
               <div class="rpt-card-header">
                 <div class="rpt-card-title">Order Status Breakdown</div>
                 <div class="rpt-card-sub">Distribution across all stages</div>
@@ -280,7 +303,7 @@
             </div>
 
             <!-- Revenue Summary -->
-            <div class="rpt-card">
+            <div class="rpt-card rpt-tab-panel" data-rpt-panel="revenue">
               <div class="rpt-card-header">
                 <div class="rpt-card-title">Revenue Summary</div>
                 <div class="rpt-card-sub">Collection vs outstanding</div>
@@ -293,7 +316,7 @@
           </div>
 
           <!-- ── Production Stage Pipeline ──────────────────────── -->
-          <div class="rpt-card rpt-card-full">
+          <div class="rpt-card rpt-card-full rpt-tab-panel is-tab-active" data-rpt-panel="stage">
             <div class="rpt-card-header">
               <div class="rpt-card-title">Production Stage Pipeline</div>
               <div class="rpt-card-sub">Active orders by stage</div>
@@ -304,9 +327,9 @@
           </div>
 
           <!-- ── Payment Method Breakdown ───────────────────────── -->
-          <div class="rpt-mid-row">
+          <div class="rpt-mid-row rpt-tab-row">
 
-            <div class="rpt-card">
+            <div class="rpt-card rpt-tab-panel" data-rpt-panel="payment">
               <div class="rpt-card-header">
                 <div class="rpt-card-title">Payment Mode Distribution</div>
                 <div class="rpt-card-sub">How customers are paying</div>
@@ -317,7 +340,7 @@
             </div>
 
             <!-- Top Customers -->
-            <div class="rpt-card">
+            <div class="rpt-card rpt-tab-panel" data-rpt-panel="customer">
               <div class="rpt-card-header">
                 <div class="rpt-card-title">Top Customers by Orders</div>
                 <div class="rpt-card-sub">Most active customers</div>
@@ -329,22 +352,41 @@
 
           </div>
 
+          <!-- ── Mobile View Order Details Report Trigger (<= 768px) ─ -->
+          <button type="button" class="rpt-view-orders-toggle" id="rptViewOrdersToggleBtn" aria-expanded="false">
+            <span class="rpt-view-orders-left">
+              <span class="rpt-view-orders-icon" aria-hidden="true">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="16" rx="2" ry="2"></rect>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                  <line x1="9" y1="4" x2="9" y2="20"></line>
+                </svg>
+              </span>
+              <span>View Order Details Report</span>
+            </span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+              <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+          </button>
+
           <!-- ── Recent Orders Table ─────────────────────────────── -->
-          <div class="rpt-card rpt-card-full">
+          <div class="rpt-card rpt-card-full rpt-recent-orders-card" id="recentOrdersCard">
             <div class="rpt-card-header">
               <div>
                 <div class="rpt-card-title">Recent Orders</div>
                 <div class="rpt-card-sub">Last 20 orders across all statuses</div>
               </div>
-              <div style="display:flex;align-items:center;gap:10px;">
-                <div style="position:relative;display:flex;align-items:center;">
+              <div class="mobile-wrap-row" style="gap:10px;">
+                <div class="rpt-search-wrap" style="position:relative;display:flex;align-items:center;">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                     style="position:absolute;left:10px;color:var(--text-muted);pointer-events:none;">
                     <circle cx="11" cy="11" r="8" />
                     <line x1="21" y1="21" x2="16.65" y2="16.65" />
                   </svg>
-                  <input type="text" id="rptSearch" class="rpt-search" placeholder="Search order or customer…"
-                    autocomplete="off">
+                  <input type="search" id="rptSearch" name="rptFilterQuery" class="rpt-search" placeholder="Search order or customer…"
+                    autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                    data-lpignore="true" data-form-type="other">
                 </div>
                 <button type="button" class="btn btn-excel btn-sm" id="exportReportExcelBtn"
                   title="Export Report to Excel (.xlsx)" style="gap:6px;">
@@ -360,7 +402,7 @@
                 </button>
               </div>
             </div>
-            <div style="overflow-x:auto;">
+            <div class="table-wrapper" style="border:none;border-radius:0;">
               <table class="rpt-table">
                 <thead>
                   <tr>
@@ -386,6 +428,67 @@
 
         </div>
       </main>
+
+      <!-- Mobile Bottom Navigation Bar -->
+      <nav class="mobile-bottom-nav" id="rptBottomNav" aria-label="Reports Mobile Navigation">
+        <a class="mobile-bnav-item" data-bnav="dashboard" href="../operations-desk/operations-desk.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+          <span class="mobile-bnav-label">Dashboard</span>
+        </a>
+        <a class="mobile-bnav-item" data-bnav="production" href="../production-desk/production-desk.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"></path>
+            <path d="M7 15l4-4 4 3 5-6"></path>
+          </svg>
+          <span class="mobile-bnav-label">Production</span>
+        </a>
+        <a class="mobile-bnav-item" data-bnav="orders" href="../order/order.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+            <path d="M9 12l2 2 4-4"></path>
+          </svg>
+          <span class="mobile-bnav-label">Orders</span>
+        </a>
+        <a class="mobile-bnav-item" data-bnav="deliveries" href="../delivery/delivery.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1" y="3" width="15" height="13"></rect>
+            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+          </svg>
+          <span class="mobile-bnav-label">Deliveries</span>
+        </a>
+        <a class="mobile-bnav-item active" data-bnav="reports" href="report.html">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"></line>
+            <line x1="12" y1="20" x2="12" y2="4"></line>
+            <line x1="6" y1="20" x2="6" y2="14"></line>
+          </svg>
+          <span class="mobile-bnav-label">Reports</span>
+        </a>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Interactive Drill-Down Filtered Orders Modal -->
+  <div class="modal-backdrop hidden" id="rptDrillModalBackdrop">
+    <div class="modal modal-md" role="dialog" aria-modal="true" aria-labelledby="rptDrillModalTitle">
+      <div class="modal-header">
+        <div>
+          <h3 class="modal-title" id="rptDrillModalTitle">Filtered Orders</h3>
+          <p class="modal-subtitle" id="rptDrillModalSub">Matching active date range &amp; branch</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-icon modal-close" id="rptDrillModalClose" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body" id="rptDrillModalBody" style="max-height:60dvh; overflow-y:auto;"></div>
+      <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <a href="../order/order.html" class="btn btn-ghost btn-sm" id="rptDrillOrdersLink">Open Orders Page →</a>
+        <button type="button" class="btn btn-secondary btn-sm" id="rptDrillModalCloseBtn">Close</button>
+      </div>
     </div>
   </div>
 
@@ -397,7 +500,7 @@
           <h3 class="rpt-modal-title" id="graphModalTitle">Graph Fullscreen View</h3>
           <p class="rpt-modal-sub" id="graphModalSub">Detailed Analytics</p>
         </div>
-        <div style="display:flex;align-items:center;gap:12px;">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px;">
           <select id="modalGraphFilter" class="rpt-select rpt-chart-select" title="Fullscreen Range">
             <option value="WEEK" selected>Last 7 Days</option>
             <option value="TODAY">Today</option>

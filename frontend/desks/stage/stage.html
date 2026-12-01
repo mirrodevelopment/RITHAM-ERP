@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="../employee/employee.css">
   <link rel="stylesheet" href="stage.css">
 </head>
-<body>
+<body class="has-bottom-nav stg-page">
 
   <div class="app-layout" id="app">
 
@@ -39,13 +39,20 @@
         <div class="content-inner">
 
           <!-- Page Header -->
-          <div class="page-header" style="margin-bottom: 16px;">
+          <div class="page-header stg-page-header" style="margin-bottom: 16px;">
             <div class="page-header-left">
-              <h1 class="page-title">Worker Categories & Production Stages</h1>
-              <p class="page-subtitle">Sequential garment manufacturing workflows, stage assignments, and workforce distribution</p>
+              <h1 class="page-title">
+                <span class="stg-desktop-only">Worker Categories & Production Stages</span>
+                <span class="stg-mobile-only">Production Stages</span>
+              </h1>
+              <p class="stg-mobile-subhead" aria-hidden="true">Worker Categories &amp; Production Stages</p>
+              <p class="page-subtitle">
+                <span class="stg-desktop-only">Sequential garment manufacturing workflows, stage assignments, and workforce distribution</span>
+                <span class="stg-mobile-only">Sequential garment workflows, stage assignments &amp; workforce distribution</span>
+              </p>
             </div>
-            <div class="page-header-actions" style="display:flex; gap:10px; align-items:center;">
-              <button class="btn btn-excel" id="exportStagesExcelBtn" title="Export Stages to Excel (.xlsx)" style="gap:6px;">
+            <div class="page-header-actions stg-header-actions" style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+              <button class="btn btn-excel stg-excel-btn" id="exportStagesExcelBtn" title="Export Stages to Excel (.xlsx)" style="gap:6px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                   <polyline points="14 2 14 8 20 8"></polyline>
@@ -55,21 +62,21 @@
                 </svg>
                 <span>Export Excel</span>
               </button>
-              <button class="btn btn-primary" id="addStageBtn" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+              <button class="btn btn-primary stg-add-btn" id="addStageBtn" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
                 <span>Add Custom Stage</span>
               </button>
-              <button class="btn btn-secondary" id="overallEditBtn" title="Reorder Stage Sequence" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
+              <button class="btn btn-secondary stg-reorder-btn" id="overallEditBtn" title="Reorder Stage Sequence" style="white-space:nowrap; display:inline-flex; align-items:center; gap:6px;">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="17 11 12 6 7 11"></polyline>
                   <polyline points="17 18 12 13 7 18"></polyline>
                 </svg>
                 <span>Reorder Sequence</span>
               </button>
-              <button class="btn btn-secondary btn-icon" id="refreshStagesBtn" title="Refresh Production Stages">
+              <button class="btn btn-secondary btn-icon stg-refresh-btn" id="refreshStagesBtn" title="Refresh Production Stages">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="23 4 23 10 17 10"></polyline>
                   <polyline points="1 20 1 14 7 14"></polyline>
@@ -80,18 +87,57 @@
           </div>
 
           <!-- Management Navigation Tabs -->
-          <div style="display:flex; gap:16px; border-bottom:1px solid var(--border-color, #27272a); margin-bottom:20px;">
-            <a href="../employee/employee.html" style="padding:10px 16px; font-size:14px; font-weight:500; color:var(--text-muted); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-              <span>Employees Directory</span>
+          <div class="mgmt-tabs-bar stg-nav-grid">
+            <a href="../employee/employee.html" class="stg-nav-card">
+              <span class="stg-nav-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="9" cy="7" r="4"></circle>
+                  <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                  <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                </svg>
+              </span>
+              <span class="stg-nav-title">Employees Directory</span>
             </a>
-            <a href="../user/user.html" style="padding:10px 16px; font-size:14px; font-weight:500; color:var(--text-muted); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-              <span>System Users & Logins</span>
+            <a href="../user/user.html" class="stg-nav-card">
+              <span class="stg-nav-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                  <line x1="8" y1="21" x2="16" y2="21"></line>
+                  <line x1="12" y1="17" x2="12" y2="21"></line>
+                </svg>
+              </span>
+              <span class="stg-nav-title">System Users &amp; Logins</span>
             </a>
-            <a href="../stage/stage.html" style="padding:10px 16px; font-size:14px; font-weight:600; color:var(--color-primary, #6366f1); border-bottom:2px solid var(--color-primary, #6366f1); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-              <span>Worker Categories & Stages</span>
+            <a href="../stage/stage.html" class="stg-nav-card is-active">
+              <span class="stg-nav-icon stg-nav-icon--primary" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                  <polyline points="2 17 12 22 22 17"></polyline>
+                  <polyline points="2 12 12 17 22 12"></polyline>
+                </svg>
+              </span>
+              <span class="stg-nav-title">
+                <span class="stg-desktop-only">Worker Categories &amp; Stages</span>
+                <span class="stg-mobile-only">Worker Categories</span>
+              </span>
             </a>
-            <a href="../branch/branch.html" style="padding:10px 16px; font-size:14px; font-weight:500; color:var(--text-muted); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
-              <span>🏢 Company Branches</span>
+            <a href="../branch/branch.html" class="stg-nav-card">
+              <span class="stg-nav-icon" aria-hidden="true">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 21h18"></path>
+                  <path d="M5 21V7l8-4v18"></path>
+                  <path d="M19 21V11l-6-4"></path>
+                  <path d="M9 9v.01"></path>
+                  <path d="M9 12v.01"></path>
+                  <path d="M9 15v.01"></path>
+                  <path d="M9 18v.01"></path>
+                </svg>
+              </span>
+              <span class="stg-nav-title">
+                <span class="stg-desktop-only">🏢 Company Branches</span>
+                <span class="stg-mobile-only">Company Branches</span>
+              </span>
             </a>
             <!-- Hidden: Historical Data Migration & OCR (files preserved under /desks/migration/)
             <a href="../migration/migration.html" style="padding:10px 16px; font-size:14px; font-weight:500; color:var(--text-muted); text-decoration:none; display:inline-flex; align-items:center; gap:8px;">
@@ -103,13 +149,16 @@
 
 
           <!-- Sequential Workflow Ribbon (Horizontal Stepper) -->
-          <div class="workflow-stepper-card mb-6">
+          <div class="workflow-stepper-card mb-6 stg-pipeline-card">
             <div class="workflow-stepper-header">
               <div style="display:flex; align-items:center; gap:8px;">
-                <span style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--color-primary, #818cf8);">Manufacturing Process Pipeline</span>
-                <span style="font-size:11px; color:var(--text-muted);">(Sequential Order Flow)</span>
+                <span class="stg-pipeline-title" style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--color-primary, #818cf8);">Manufacturing Process Pipeline</span>
+                <span class="stg-desktop-only" style="font-size:11px; color:var(--text-muted);">(Sequential Order Flow)</span>
               </div>
-              <span style="font-size:12px; color:var(--text-muted); cursor:pointer;" id="scrollWorkflowRightBtn" title="Scroll pipeline">Scroll Flow →</span>
+              <span class="stg-scroll-link" style="font-size:12px; color:var(--text-muted); cursor:pointer;" id="scrollWorkflowRightBtn" title="Scroll pipeline">
+                <span class="stg-desktop-only">Scroll Flow →</span>
+                <span class="stg-mobile-only">Scroll →</span>
+              </span>
             </div>
             <div class="workflow-ribbon-scroll" id="workflowRibbon">
               <!-- Dynamically populated step nodes -->
@@ -117,16 +166,30 @@
           </div>
 
           <!-- Controls, Filter & Search Bar -->
-          <div class="stage-controls-bar mb-5">
-            <div class="stage-search-wrap">
+          <div class="stage-controls-bar mb-5 stg-controls-bar">
+            <div class="stage-search-wrap stg-search-wrap">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="stage-search-icon">
                 <circle cx="11" cy="11" r="8"></circle>
                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
               </svg>
-              <input type="text" id="stageSearchInput" class="stage-search-input" placeholder="Search stages by name, description, or assigned worker...">
+              <input type="search" id="stageSearchInput" name="stgFilterQuery" class="stage-search-input" placeholder="Search stages by name, description, or assigned worker..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-form-type="other">
             </div>
 
-            <div class="stage-filter-wrap">
+            <button type="button" class="stg-mobile-filter-btn" id="stgMobileFilterToggleBtn" title="Toggle filter options" aria-label="Toggle filter options">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="21" x2="4" y2="14"></line>
+                <line x1="4" y1="10" x2="4" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12" y2="3"></line>
+                <line x1="20" y1="21" x2="20" y2="16"></line>
+                <line x1="20" y1="12" x2="20" y2="3"></line>
+                <line x1="1" y1="14" x2="7" y2="14"></line>
+                <line x1="9" y1="8" x2="15" y2="8"></line>
+                <line x1="17" y1="16" x2="23" y2="16"></line>
+              </svg>
+            </button>
+
+            <div class="stage-filter-wrap stg-filter-wrap" id="stgFilterWrap">
               <select id="stageFilterStaff" class="stage-select">
                 <option value="ALL">All Workforce</option>
                 <option value="STAFFED">Staffed Stages</option>
@@ -141,8 +204,15 @@
             </div>
           </div>
 
+          <div class="stg-mobile-count-line" id="stgMobileCountLine">
+            <strong>0</strong> Production Stages Found
+          </div>
+
+          <!-- Mobile Stage Cards Container (<= 768px) -->
+          <div class="stg-mobile-cards" id="stageMobileCards"></div>
+
           <!-- Production Stages Table -->
-          <div class="card mb-8" id="stageTableCard">
+          <div class="card mb-8 stg-table-card" id="stageTableCard">
             <div class="table-wrapper">
               <table class="table" id="stageTable">
                 <thead>
@@ -220,8 +290,8 @@
           </div>
         </div>
 
-        <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center; width:100%;">
-          <div style="display:flex; gap:10px;">
+        <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; width:100%;">
+          <div style="display:flex; flex-wrap:wrap; gap:10px;">
             <button type="button" class="btn btn-danger hidden" id="deleteStageBtn">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
               <span>Delete</span>
@@ -231,7 +301,7 @@
               <span>Duplicate</span>
             </button>
           </div>
-          <div style="display:flex; gap:10px; margin-left:auto;">
+          <div style="display:flex; flex-wrap:wrap; gap:10px; margin-left:auto;">
             <button type="button" class="btn btn-secondary" id="stageCancelBtn">Cancel</button>
             <button type="submit" class="btn btn-primary" id="saveStageBtn">
               <span id="saveStageBtnText">Save Stage</span>
@@ -245,7 +315,7 @@
   <!-- Modal for Stage Assigned Workers Details -->
   <div id="stageWorkersModalBackdrop" class="modal-backdrop hidden">
     <div class="modal modal-lg" role="dialog" aria-modal="true">
-      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <div>
           <h3 class="modal-title" id="stageWorkersModalTitle">Stage Floor Workers</h3>
           <p class="modal-subtitle" id="stageWorkersModalSubtitle">Workers assigned to this production category</p>
@@ -260,7 +330,7 @@
       <div class="modal-body" id="stageWorkersModalBody">
         <!-- Loaded dynamically via JS -->
       </div>
-      <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="modal-footer" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
         <a href="../employee/employee.html" class="btn btn-ghost btn-sm" style="display:inline-flex; align-items:center; gap:6px;">
           <span>Go to Employee Directory →</span>
         </a>
@@ -272,12 +342,12 @@
   <!-- Modal for Overall Stage Management & Reordering -->
   <div id="reorderModalBackdrop" class="modal-backdrop hidden">
     <div class="modal modal-lg" role="dialog" aria-modal="true">
-      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center;">
+      <div class="modal-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
         <div>
           <h3 class="modal-title">Reorder Production Stages</h3>
           <p class="modal-subtitle">Drag rows or use arrow buttons to adjust the sequential manufacturing order</p>
         </div>
-        <div style="display:flex; gap:10px; align-items:center;">
+        <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
           <button type="button" class="btn btn-primary btn-sm" id="modalAddNewStageBtn">
             + Add New Stage
           </button>
